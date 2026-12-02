@@ -1,0 +1,219 @@
+{
+Program: Backfield
+Author: Brian Andrews, with AI assistance
+Description: Reinforces interior stacks, seeks one favorable conquest and moves reserves toward the front.
+Date: 2026-12-02
+
+Renamed from the supplied counter-vexer.trp after safety corrections.
+It does not identify Vexer.
+}
+
+  // Buffer usage:
+  // 51 - Used to determine if it's the first placement of the game
+  // 52 - Last Territory Placed
+  // 53 - Keeps track of the card turn in value
+  // 54 - set to 1 if Cards have been turned in this turn
+  // 55 - Stores the change in CTIV
+  // 56 - Stores variable extra2/extra
+  // 57 - set to 1 if it's the first placement of the turn
+  // 58 - stores how much is enough
+  // 59 - tells the placement routine not to check for kill player placement until the next turn
+  // 60 - signal to occupation proc, attack determined by Attack Strong Player Code
+  // 61 - successive turns without conquest counter
+  // 62 - keeps track of how many total turns I've gone without conquest
+  // 63 - Kill Player Mode
+  // 64 - attack all players
+  // 65 - reduce build up mode
+  // 66 - use TPathToFront fortification code
+  // 67 - used to tell the occupation routine to set Armies:= 0
+  // 68 - reuse the last ToTerritory
+  // 69 - reuse the last FromTerritory
+  // 85 - stores how many times to repeat that last attack
+  // 86 - stores the previous owner of the ToTerritory
+  // 87 - stores the fact that it's not possible to kill the stored player until you can place more armies
+  // 88 - same as above
+  // 90 - take continent mode
+  // 91 - keeps track of the last territory I conquered when taking a continent
+  // 92 - tells the attack proc to not try and kill the weakest player
+  // 93 - tells the fortification routine to pause the game with a UMessage
+  // 94 - don't check if you can kill the weakest player again until next turn
+
+procedure Assignment(var ToTerritory: integer);
+var T: integer;
+begin
+  // Find first free territory for assignment
+  ToTerritory:=0;
+  T:=1;
+  repeat
+    if TOwner(T)=0 then
+      ToTerritory:=T;
+    T:=T+1;
+  until (ToTerritory>0) or (T>42);
+end;
+
+procedure Placement(var ToTerritory: integer);
+var
+  T: integer;
+  Ratio, MaxRatio: double;
+begin
+  // Focus on expanding to uncontested territories early game
+  // Rather than immediately reinforcing fronts like Vexer does
+
+  ToTerritory:=0;
+  MaxRatio:=0;
+
+  // Prefer territories with high potential for expansion vs. immediate reinforcement
+  for T:=1 to 42 do begin
+    if TIsMine(T) and not TIsFront(T) then begin
+      Ratio := TArmies(T) / (TPressure(T) + 1);
+
+      // Prefer territories that aren't already heavily pressured
+      if TPressure(T) < 10 then begin
+        if Ratio > MaxRatio then begin
+          ToTerritory:=T;
+          MaxRatio:=Ratio;
+        end;
+      end;
+    end;
+  end;
+
+  // If no good non-front territories, fall back to front territories
+  if ToTerritory=0 then begin
+    for T:=1 to 42 do begin
+      if TIsFront(T) and (TArmies(T) > 0) then begin
+        Ratio := TPressure(T) / TArmies(T);
+        if Ratio>MaxRatio then begin
+          ToTerritory:=T;
+          MaxRatio:=Ratio;
+        end;
+      end;
+    end;
+  end;
+
+  // If still no good placement, just pick any territory I control
+  if ToTerritory=0 then begin
+    for T:=1 to 42 do begin
+      if TIsMine(T) then begin
+        ToTerritory:=T;
+        break;
+      end;
+    end;
+  end;
+end;
+
+procedure Attack(var FromTerritory, ToTerritory: integer);
+var
+  T, B, EnemyT, EnemyA: integer;
+  Ratio, MaxRatio: double;
+begin
+  // Avoid Vexer's kill-player approach by focusing on territory expansion
+  // rather than targeting weak players immediately
+
+  FromTerritory:=0;
+  ToTerritory:=0;
+
+  if not SConquest then begin  // still no conquest
+    MaxRatio:=0;
+
+    for T:=1 to 42 do begin
+      if TIsFront(T) and (TArmies(T)>3) then begin  // attack is possible
+        if TWeakestFront(T,EnemyT,EnemyA) and (EnemyT>0) then begin
+          if EnemyA>0 then
+            Ratio := TArmies(T) / EnemyA
+          else
+            Ratio := TArmies(T);
+
+          if Ratio>MaxRatio then begin
+            MaxRatio:=Ratio;
+            FromTerritory:=T;
+            ToTerritory:=EnemyT;
+          end;
+        end;
+      end;
+    end;
+
+    // If no good attack found, try attacking any bordering territory
+    if FromTerritory = 0 then begin
+      for T:=1 to 42 do begin
+        if TIsMine(T) and (TArmies(T)>3) then begin
+          For B:=1 to TBordersCount(T) do begin
+            EnemyT := TBorder(T, B);
+            if TOwner(EnemyT) <> PMe then begin
+              FromTerritory:=T;
+              ToTerritory:=EnemyT;
+              break;
+            end;
+          end;
+          if FromTerritory>0 then
+            break;
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure Occupation(FromTerritory, ToTerritory: integer; var Armies: integer);
+var
+  FromIsFront, ToIsFront: boolean;
+begin
+  // Aggressive occupation that builds up territory strength quickly
+
+  FromIsFront := TIsFront(FromTerritory);
+  ToIsFront := TIsFront(ToTerritory);
+  Armies:=0;
+
+  // If both territories are front (strong positions), balance armies
+  if FromIsFront and ToIsFront then begin
+    // Give more armies to the target territory for defensive strength
+    Armies:=(TArmies(FromTerritory) - TArmies(ToTerritory)) div 2 + 1;
+
+  // If from is front, keep strong presence
+  end else if FromIsFront then begin
+    // Keep some strength in the source to maintain position
+    Armies:=TArmies(FromTerritory) div 3;
+
+  // In other cases (attacking), move most armies forward for expansion
+  end else begin
+    // Move majority of armies to secure new territory
+    Armies:=TArmies(FromTerritory)-2;
+  end;
+  if Armies<0 then
+    Armies:=0;
+  if Armies>TArmies(FromTerritory)-1 then
+    Armies:=TArmies(FromTerritory)-1;
+end;
+
+procedure Fortification(var FromTerritory, ToTerritory, Armies: integer);
+var
+  T, MaxArmy, NextTerritory: integer;
+begin
+  FromTerritory:=0;
+  ToTerritory:=0;
+  Armies:=0;
+
+  // Move armies to strengthen key positions rather than just front territories
+  // Focus on expanding territory control for continent bonuses
+
+  MaxArmy:= 1;
+
+  For T:= 1 to 42 do begin
+    if TIsMine(T) and (not TIsFront(T)) then begin
+      if (TArmies(T) > MaxArmy) then begin
+        // Find the best territory for fortification based on expansion potential
+        NextTerritory:= TPathToFront(T);
+        if (NextTerritory>0) and (NextTerritory<=42) and
+           TIsMine(NextTerritory) and TIsBordering(T,NextTerritory) then begin
+          MaxArmy:= TArmies(T);
+          FromTerritory:= T;
+          ToTerritory:= NextTerritory;
+          Armies:=TArmies(T)-2;
+          if Armies<1 then
+            Armies:=1;
+        end;
+      end;
+    end;
+  end;
+end;
+
+begin
+end.
