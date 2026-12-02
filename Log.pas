@@ -23,7 +23,7 @@ type
 var
   fLog: TfLog;
 
-procedure ScriviLog(sMsg: string);
+procedure WriteGameLog(sMsg: string);
 
 implementation
 
@@ -74,7 +74,7 @@ begin
   fMain.cmdLog.Down := false;
 end;
 
-procedure ScriviLog(sMsg: string);
+procedure WriteGameLog(sMsg: string);
 begin
   with fLog.txtLog do begin
     // if Lines.Count>=MAXLOGLINES then Lines.Delete(0);

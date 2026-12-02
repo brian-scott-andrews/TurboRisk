@@ -87,7 +87,7 @@ type
     NewArmy: integer; // Armies to be placed
     Territ: integer; // Number of owned territories
     Cards: TCardCounts; // Count of the owned cards (number of cards per kind)
-    NScambi: integer; // Number of card trades completed
+    CardTrades: integer; // Number of card trades completed
     FlConq: boolean; // Flag, true if the player conquered at least one territory during the turn
     FlMove: boolean; // Flag, true if the player performed at leaste one troops move during the turn
     LastTurn, // last turn played by the player
@@ -238,7 +238,11 @@ function ValidateTRPSource(const sName, sSource: string;
   out sDiagnostics: string): Boolean;
 function RunTRPRoutine(const sName, sSource, sRoutine: string;
   var Context: TTRCompContext; var aParams: array of Variant;
-  out sReturnValue, sDiagnostics: string): Boolean;
+  out sReturnValue, sDiagnostics: string;
+  bResetBuffersBeforeRoutine: Boolean = False): Boolean;
+function RunTRCompTestRoutine(const sName, sSource, sRoutine: string;
+  const Context: TTRCompContext; var aParams: array of Variant;
+  out OutputBuffers: TPlayerBuffer; out sReturnValue, sDiagnostics: string): Boolean;
 
 // Application Cleanup
 procedure Cleanup;
@@ -1272,7 +1276,8 @@ end;
 
 function RunTRPRoutine(const sName, sSource, sRoutine: string;
   var Context: TTRCompContext; var aParams: array of Variant;
-  out sReturnValue, sDiagnostics: string): Boolean;
+  out sReturnValue, sDiagnostics: string;
+  bResetBuffersBeforeRoutine: Boolean): Boolean;
 var
   Compiler: TPSPascalCompiler;
   Preprocessor: TPSPreProcessor;
@@ -1407,6 +1412,8 @@ begin
         sDiagnostics := sDiagnostics + 'Routine not found: ' + sRoutine;
         Exit;
       end;
+      if bResetBuffersBeforeRoutine then
+        arPlayer[Context.CurrentPlayer].Buffer := Context.Buffers;
       vReturn := ScriptExec.RunProcPVar(aParams, iProc);
       if not VarIsNull(vReturn) then
         sReturnValue := VarToStr(vReturn);
@@ -1433,6 +1440,20 @@ begin
       end;
     end;
   end;
+end;
+
+function RunTRCompTestRoutine(const sName, sSource, sRoutine: string;
+  const Context: TTRCompContext; var aParams: array of Variant;
+  out OutputBuffers: TPlayerBuffer; out sReturnValue, sDiagnostics: string): Boolean;
+var
+  WorkingContext: TTRCompContext;
+begin
+  WorkingContext := Context;
+  OutputBuffers := Context.Buffers;
+  Result := RunTRPRoutine(sName, sSource, sRoutine, WorkingContext, aParams,
+    sReturnValue, sDiagnostics, True);
+  if Result then
+    OutputBuffers := WorkingContext.Buffers;
 end;
 
 // New game setup
@@ -1508,7 +1529,7 @@ begin
           Cards[caArt] := 0;
           Cards[caCav] := 0;
           Cards[caJok] := 0;
-          NScambi := 0;
+          CardTrades := 0;
           Rank := 0;
           if Computer then begin
             // Load TRPs
@@ -1675,7 +1696,7 @@ begin
   DisplayTerritory(iT);
   // Log
   if arPlayer[iTurn].KeepLog then
-    ScriviLog(arTerritory[iT].Name + ' randomly assigned.');
+    WriteGameLog(arTerritory[iT].Name + ' randomly assigned.');
 end;
 
 // Pass turn to next player
@@ -1733,7 +1754,7 @@ begin
   with arPlayer[iTurn] do begin
     // Log
     if KeepLog then
-      ScriviLog('Cards in hand: ' + IntToStr(Cards[caInf]) + '×Inf ' + IntToStr
+      WriteGameLog('Cards in hand: ' + IntToStr(Cards[caInf]) + '×Inf ' + IntToStr
         (Cards[caCav]) + '×Cav ' + IntToStr(Cards[caArt]) + '×Art ' + IntToStr
         (Cards[caJok]) + '×Jok');
     if not bCardsOnly then begin
@@ -1754,8 +1775,8 @@ begin
     // armies from owned cards
     if Computer or (CardsHandling = chAuto) then begin
       repeat
-        CercaCombinazioneMigliore(iInf, iCav, iArt, iJok);
-        iArmy := TestCombinazione(iInf, iCav, iArt, iJok);
+        FindBestCardCombination(iInf, iCav, iArt, iJok);
+        iArmy := EvaluateCardCombination(iInf, iCav, iArt, iJok);
         if iArmy > 0 then begin
           inc(iArmyCar, iArmy);
           inc(NewArmy, iArmy);
@@ -1763,13 +1784,13 @@ begin
           dec(Cards[caCav], iCav);
           dec(Cards[caArt], iArt);
           dec(Cards[caJok], iJok);
-          inc(NScambi);
+          inc(CardTrades);
           RecordGameAction(AK_CARD_TRADE, iTurn, 0, 0, 0, iArmy);
         end;
       until iArmy <= 0;
     end
     else if CardsHandling = chSmart then begin
-      if CercaCombinazioneMigliore(iInf, iCav, iArt, iJok) then begin
+      if FindBestCardCombination(iInf, iCav, iArt, iJok) then begin
         iArmyCar := NewArmy;
         UpdateStats;
         fCards.ShowModal;
@@ -1784,7 +1805,7 @@ begin
     end;
     // Log
     if KeepLog and (NewArmy > 0) then
-      ScriviLog(IntToStr(NewArmy) + ' new armies (Terr:' + IntToStr(iArmyTer)
+      WriteGameLog(IntToStr(NewArmy) + ' new armies (Terr:' + IntToStr(iArmyTer)
         + ' Cont:' + IntToStr(iArmyCon) + ' Cards:' + IntToStr(iArmyCar)
         + ')');
   end;
@@ -1903,7 +1924,7 @@ begin
     sMsg := sMsg + ' ' + arTerritory[iTD].Name + ' conquered.';
     // assign territory and perform default troops move
     iOpp := arTerritory[iTD].Owner;
-    AssegnaTerritorio(iTD, iTurn);
+    AssignTerritory(iTD, iTurn);
     if iNDiceA >= arTerritory[iTA].Army then
       dec(iNDiceA);
     dec(arTerritory[iTA].Army, iNDiceA);
@@ -1944,12 +1965,12 @@ begin
     RecordGameAction(AK_ELIMINATION, iTurn, iDefender, 0, iTD, 0);
   // log
   if arPlayer[iTurn].KeepLog then
-    ScriviLog('Attack ' + arTerritory[iTD].Name + '(' + IntToStr(iArmD)
+    WriteGameLog('Attack ' + arTerritory[iTD].Name + '(' + IntToStr(iArmD)
       + ') from ' + arTerritory[iTA].Name + '(' + IntToStr(iArmA)
       + '), ' + sMsg);
   // eliminated opponent's log
   if bEliminatedPlayer and (arPlayer[iOpp].KeepLog) then
-    ScriviLog('(' + arPlayer[iOpp].Name + ' destroyed by ' + arPlayer[iTurn]
+    WriteGameLog('(' + arPlayer[iOpp].Name + ' destroyed by ' + arPlayer[iTurn]
       .Name + ')');
   // update windows
   DisplayTerritory(iTA);
@@ -1984,7 +2005,7 @@ begin
     bHumanTurn := False;
     // Assign a card if necessary
     if (GameState = gsPlaying) and (arPlayer[iTurn].FlConq) then begin
-      PescaCarta;
+      DrawCard;
     end;
     // Pass the turn to the next player
     PassTurn;
@@ -2025,7 +2046,7 @@ begin
           end
           else begin
             // Show messages and update pointer to stats
-            MostraIstruzioni;
+            ShowInstructions;
             UpdateGridPos;
             // Human player: wait for a move
             bHumanTurn := True;
@@ -2075,7 +2096,7 @@ begin
         end
         else begin
           // Show messages and update pointer to stats
-          MostraIstruzioni;
+          ShowInstructions;
           UpdateGridPos;
           // Human player: wait for a move
           bHumanTurn := True;
@@ -2113,7 +2134,7 @@ begin
       GameState := gsStopped;
       // Log
       if arPlayer[iTurn].KeepLog then
-        ScriviLog('World conquered');
+        WriteGameLog('World conquered');
       // History
       inc(iRank);
       arPlayer[arTerritory[1].Owner].Rank := iRank;
@@ -2146,7 +2167,7 @@ begin
         ExecuteComputerTurn;
         // Pick a new card if at least one territory has been conquered
         if arPlayer[iTurn].FlConq then begin
-          PescaCarta;
+          DrawCard;
         end;
         PassTurn;
       end
@@ -2167,7 +2188,7 @@ begin
         fMain.cmdSaveGame.Enabled := True;
         fMain.cmdRestoreGame.Enabled := True;
         // Show messages and update pointer to stats
-        MostraIstruzioni;
+        ShowInstructions;
         UpdateGridPos;
         // Human player: wait for a move
         bHumanTurn := True;
@@ -2308,13 +2329,13 @@ begin
           WriteInteger(sSec, 'AutoCards', ord(CardsHandling));
           WriteString(sSec, 'PrgFile', PrgFile);
           WriteInteger(sSec, 'NewArmy', NewArmy);
-          WriteInteger(sSec, 'CardTrades', NScambi);
+          WriteInteger(sSec, 'CardTrades', CardTrades);
           if (RCardsValueType = cvProgressive) then begin
-            if NScambi < 8 then
-              WriteInteger(sSec, 'CTIV', RTradeValue[NScambi + 1])
+            if CardTrades < 8 then
+              WriteInteger(sSec, 'CTIV', RTradeValue[CardTrades + 1])
             else
               WriteInteger(sSec, 'CTIV',
-                RTradeValue[8] + (NScambi - 7) * RValueInc);
+                RTradeValue[8] + (CardTrades - 7) * RValueInc);
           end
           else begin
             WriteInteger(sSec, 'CTIV', 0);
@@ -2413,7 +2434,7 @@ begin
           CardsHandling := TCardsHandling(ReadInteger(sSec, 'AutoCards', 1));
           PrgFile := ReadString(sSec, 'PrgFile', '');
           NewArmy := ReadInteger(sSec, 'NewArmy', 0);
-          NScambi := ReadInteger(sSec, 'CardTrades', 0);
+          CardTrades := ReadInteger(sSec, 'CardTrades', 0);
           sTmp := ReadString(sSec, 'Cards', '0000');
           Cards[caInf] := StrToIntDef(sTmp[1], 0);
           Cards[caArt] := StrToIntDef(sTmp[2], 0);

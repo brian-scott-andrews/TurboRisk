@@ -560,6 +560,8 @@ var
   iInteger: Int64;
   dNumber: Double;
   bBoolean: Boolean;
+  OutputBuffers: TPlayerBuffer;
+  bBufferChanged: Boolean;
 begin
   sRoutine := GetSelectedRoutine;
   if sRoutine = '' then begin
@@ -657,8 +659,8 @@ begin
   else
     sName := fCurrentFile;
   try
-    if RunTRPRoutine(sName, sSource, sRoutine, fContext, aParams,
-      sReturnValue, sDiagnostics) then begin
+    if RunTRCompTestRoutine(sName, sSource, sRoutine, fContext, aParams,
+      OutputBuffers, sReturnValue, sDiagnostics) then begin
       sDiagnostics := 'Routine: ' + sRoutine + LineEnding +
         'Declaration: ' + sDeclaration + LineEnding +
         'Context message: ' + Trim(fContext.Message) + LineEnding +
@@ -667,6 +669,18 @@ begin
       for i := 0 to High(Parameters) do
         sDiagnostics := sDiagnostics + Parameters[i].Name + ' = ' +
           VarToStr(aParams[i]) + LineEnding;
+      bBufferChanged := False;
+      for i := 1 to MAXBUFFER do
+        if OutputBuffers[i] <> fContext.Buffers[i] then begin
+          if not bBufferChanged then begin
+            sDiagnostics := sDiagnostics + 'Changed output buffers:' + LineEnding;
+            bBufferChanged := True;
+          end;
+          sDiagnostics := sDiagnostics + IntToStr(i) + ' = ' +
+            FloatToStr(OutputBuffers[i]) + LineEnding;
+        end;
+      if not bBufferChanged then
+        sDiagnostics := sDiagnostics + 'No output buffers changed.' + LineEnding;
       fStatus.Caption := 'Routine completed';
     end
     else

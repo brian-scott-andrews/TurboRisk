@@ -16,8 +16,8 @@ The editor provides Pascal syntax highlighting, line numbers, undo/redo, and cli
 
 Routine tests run in an isolated game context. Territory, continent, player,
 turn-order, game-control, random-number, and script-runtime state is restored
-after each run; only the edited execution context (including player buffers)
-and the routine's results are returned to the editor.
+after each run. Each call starts with the edited input buffers; changed output
+buffers are shown in the results without changing the next call's inputs.
 
 Build and run the TRComp regression workflow tests with:
 

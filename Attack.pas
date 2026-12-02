@@ -90,7 +90,7 @@ begin
     Top := fMain.Top + 70
   else
     Top := fMain.Top + 290;
-  // inizializzazione controlli
+  // Initialize controls
   panFromTerr.Caption := arTerritory[iTf].Name;
   panFromPlayer.Caption := arPlayer[iTurn].Name;
   panFromColor.Color := arPlayer[iTurn].Color;
@@ -148,14 +148,14 @@ end;
 
 procedure TfAttack.cmdDoOrDieClick(Sender: TObject);
 var
-  bConquista: boolean;
+  bConquered: boolean;
 begin
   repeat
-    bConquista := PerformAttack(iTf, iTt);
+    bConquered := PerformAttack(iTf, iTt);
     UpdateDisplay;
     Application.ProcessMessages;
-  until bConquista or (arTerritory[iTf].Army < 2);
-  if bConquista then begin
+  until bConquered or (arTerritory[iTf].Army < 2);
+  if bConquered then begin
     if chkAutoMoveAll.Checked then begin
       TransferArmies(iTf, iTt, arTerritory[iTf].Army - 1, AK_OCCUPATION);
       DisplayTerritory(iTf);
@@ -171,18 +171,18 @@ end;
 
 procedure TfAttack.cmdAttackUntil1Click(Sender: TObject);
 var
-  bConquista: boolean;
+  bConquered: boolean;
   iTarget: integer;
 begin
-  bConquista := false;
+  bConquered := false;
   iTarget := StrToIntDef(cboUntil1.Text, 0);
-  while not bConquista and (arTerritory[iTf].Army >= 2) and
+  while not bConquered and (arTerritory[iTf].Army >= 2) and
   (arTerritory[iTf].Army > iTarget) do begin
-    bConquista := PerformAttack(iTf, iTt);
+    bConquered := PerformAttack(iTf, iTt);
     UpdateDisplay;
     Application.ProcessMessages;
   end;
-  if bConquista then begin
+  if bConquered then begin
     if chkAutoMoveAll.Checked then begin
       TransferArmies(iTf, iTt, arTerritory[iTf].Army - 1, AK_OCCUPATION);
       DisplayTerritory(iTf);
@@ -198,18 +198,18 @@ end;
 
 procedure TfAttack.cmdAttackUntil2Click(Sender: TObject);
 var
-  bConquista: boolean;
+  bConquered: boolean;
   iTarget: integer;
 begin
-  bConquista := false;
+  bConquered := false;
   iTarget := StrToIntDef(cboUntil2.Text, 0);
-  while not bConquista and (arTerritory[iTf].Army >= 2) and
+  while not bConquered and (arTerritory[iTf].Army >= 2) and
   (arTerritory[iTt].Army > iTarget) do begin
-    bConquista := PerformAttack(iTf, iTt);
+    bConquered := PerformAttack(iTf, iTt);
     UpdateDisplay;
     Application.ProcessMessages;
   end;
-  if bConquista then begin
+  if bConquered then begin
     if chkAutoMoveAll.Checked then begin
       TransferArmies(iTf, iTt, arTerritory[iTf].Army - 1, AK_OCCUPATION);
       DisplayTerritory(iTf);

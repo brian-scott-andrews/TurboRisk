@@ -9,7 +9,8 @@ uses
   TectonicPlacementTests, PortedAIRegressionTests, BrainlessRouteTests,
   Walker3Tests, ShadowTests, CooperationRecognitionTests, IdentityAblationTests,
   KamikazeTests, TortoiseTests, VultureTests, CounterweightTests,
-  RaptorPlacementTests, AustralianOptimizationTests, SearchOptimizationTests;
+  RaptorPlacementTests, AustralianOptimizationTests, SearchOptimizationTests,
+  CounterVexerTests;
 
 procedure Check(ACondition: Boolean; const AMessage: string);
 begin
@@ -75,6 +76,9 @@ begin
     ' ULogOn; UDialogOn; USnapShotOn; UAbortGame;' + LineEnding +
     ' RandomValue := URandom(100);' + LineEnding +
     'end;' + LineEnding +
+    'procedure IncrementBuffers;' + LineEnding +
+    'begin UBufferSet(1, UBufferGet(1) + 1);' +
+    ' UBufferSet(500, UBufferGet(500) + 2); end;' + LineEnding +
     'begin end.';
 end;
 
@@ -167,6 +171,42 @@ begin
   finally
     Form.Free;
   end;
+end;
+
+procedure TestIsolatedBufferInputs;
+var
+  Context: TTRCompContext;
+  OutputBuffers: TPlayerBuffer;
+  Parameters: array of Variant;
+  Diagnostics, ReturnValue, Source: string;
+  I: Integer;
+begin
+  InitializeContext(Context);
+  Context.Buffers[1] := 222;
+  Context.Buffers[500] := 333;
+  SetLength(Parameters, 0);
+  Source := StringReplace(ValidScript, 'begin end.',
+    'begin UBufferSet(1, 999); UBufferSet(500, 999); end.', []);
+  for I := 1 to 2 do begin
+    Check(RunTRCompTestRoutine('workflow-test.trp', Source,
+      'IncrementBuffers', Context, Parameters, OutputBuffers, ReturnValue,
+      Diagnostics), 'Isolated buffer test failed: ' + Diagnostics);
+    Check((Context.Buffers[1] = 222) and (Context.Buffers[500] = 333),
+      'Routine execution changed the edited input buffers.');
+    Check((OutputBuffers[1] = 223) and (OutputBuffers[500] = 335),
+      'Routine execution did not start from the original input buffers.');
+  end;
+  Context.Buffers[1] := 7;
+  Check(RunTRCompTestRoutine('workflow-test.trp', Source,
+    'IncrementBuffers', Context, Parameters, OutputBuffers, ReturnValue,
+    Diagnostics), 'Edited buffer test failed: ' + Diagnostics);
+  Check((Context.Buffers[1] = 7) and (OutputBuffers[1] = 8),
+    'Routine execution did not use the newly edited input.');
+  Check(not RunTRCompTestRoutine('workflow-test.trp', Source,
+    'MissingRoutine', Context, Parameters, OutputBuffers, ReturnValue,
+    Diagnostics), 'Missing routine unexpectedly succeeded.');
+  Check((Context.Buffers[1] = 7) and (OutputBuffers[1] = 7),
+    'Failed execution changed the buffer inputs or returned stale output.');
 end;
 
 procedure TestRoutineExecution;
@@ -343,6 +383,18 @@ end;
 begin
   try
     Application.Initialize;
+    if (ParamCount=1) and (ParamStr(1)='--buffer-reset-tests') then begin
+      TestIsolatedBufferInputs;
+      WriteLn('TRComp isolated buffer tests passed.');
+      Halt(0);
+    end;
+    if (ParamCount=1) and (ParamStr(1)='--trcomp-core-tests') then begin
+      TestContextEditing;
+      TestRoutineExecution;
+      TestIsolatedBufferInputs;
+      WriteLn('TRComp core workflow tests passed.');
+      Halt(0);
+    end;
     if (ParamCount=1) and (ParamStr(1)='--enemy-cost-tests') then begin
       RunEnemyCostOptimizationTests;
       Halt(0);
@@ -361,6 +413,10 @@ begin
     end;
     if (ParamCount=1) and (ParamStr(1)='--raptor-tests') then begin
       RunRaptorPlacementTests;
+      Halt(0);
+    end;
+    if (ParamCount=1) and (ParamStr(1)='--counter-vexer-tests') then begin
+      RunCounterVexerTests;
       Halt(0);
     end;
     if (ParamCount=1) and (ParamStr(1)='--counterweight-tests') then begin
@@ -395,6 +451,7 @@ begin
     RunErasorMovementTests;
     RunZotobAttackTests;
     RunTectonicPlacementTests;
+    RunCounterVexerTests;
     RunRaptorPlacementTests;
     RunPortedAIRegressionTests;
     RunBrainlessRouteTests;

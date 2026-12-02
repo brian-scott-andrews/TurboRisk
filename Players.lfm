@@ -54,7 +54,7 @@ object fPlayers: TfPlayers
     MaxLength = 15
     TabOrder = 0
   end
-  object optTipo: TRadioGroup
+  object optPlayerType: TRadioGroup
     Left = 5
     Top = 5
     Width = 181
@@ -65,7 +65,7 @@ object fPlayers: TfPlayers
       'Computer'
     )
     TabOrder = 1
-    OnClick = optTipoClick
+    OnClick = optPlayerTypeClick
   end
   object cmdOK: TBitBtn
     Left = 8
@@ -76,7 +76,7 @@ object fPlayers: TfPlayers
     TabOrder = 4
     OnClick = cmdOKClick
   end
-  object optCarte: TRadioGroup
+  object optCards: TRadioGroup
     Left = 5
     Top = 170
     Width = 181

@@ -18,7 +18,7 @@ procedure ResizeMainWindow;
 procedure SetupTerritories;
 
 // Find a territory index from a point's map coordinates
-function TrovaTerritorio(iX, iY: integer): integer;
+function FindTerritoryAt(iX, iY: integer): integer;
 
 // Display a territory
 procedure DisplayTerritory(iTerritory: integer);
@@ -26,18 +26,18 @@ procedure DisplayTerritory(iTerritory: integer);
 procedure FTFloodFill(Bitmap: TImage; InitX: Integer; InitY: Integer; FillColor: TColor);
 
 // Assign a territory to a player
-procedure AssegnaTerritorio(iT, iG: integer);
+procedure AssignTerritory(iT, iG: integer);
 procedure ClaimTerritory(iT, iG: integer);
 procedure TransferArmies(iFrom, iTo, Armies, Kind: integer);
 
 // Place n armies on a territory
-procedure CollocaArmata(iT, iG, iArmies: integer);
+procedure PlaceArmy(iT, iG, iArmies: integer);
 
 // Check whether two territories are adjacent
-function Confinante(iFrom, iTo: integer): boolean;
+function AreTerritoriesAdjacent(iFrom, iTo: integer): boolean;
 
 // Check whether a territory is owned and borders enemy territories
-function Confine(iT: integer): boolean;
+function IsTerritoryFront(iT: integer): boolean;
 
 implementation
 
@@ -48,7 +48,7 @@ var
   Before: Integer;
 begin
   Before := arTerritory[iT].Army;
-  AssegnaTerritorio(iT, iG);
+  AssignTerritory(iT, iG);
   Inc(arTerritory[iT].Army);
   Dec(arPlayer[iG].NewArmy);
   RecordGameAction(AK_ASSIGNMENT, iG, 0, 0, iT, 1, 0, Before);
@@ -530,14 +530,14 @@ begin
 end;
 
 // Find a territory index from a point's map coordinates
-function TrovaTerritorio(iX, iY: integer): integer;
+function FindTerritoryAt(iX, iY: integer): integer;
 var
-  ColoreBase: TColor;
+  BaseColor: TColor;
   i: integer;
 begin
-  ColoreBase := BaseMap.Canvas.Pixels[iX, iY];
+  BaseColor := BaseMap.Canvas.Pixels[iX, iY];
   for i := 1 to MAXTERRITORIES do begin
-    if arTerritory[i].Color = ColoreBase then begin
+    if arTerritory[i].Color = BaseColor then begin
       Result := i;
       exit;
     end;
@@ -549,7 +549,7 @@ end;
 procedure DisplayTerritory(iTerritory: integer);
 var
   iOrig: integer;
-  ColoPrec: TColor;
+  PreviousColor: TColor;
   sArmies: string;
   imgDynMap: TImage;
 begin
@@ -577,11 +577,11 @@ begin
     else begin
       Canvas.Brush.Color := arPlayer[Owner].Color;
     end;
-    ColoPrec := Canvas.Pixels[Orig[1].X, Orig[1].Y];
+    PreviousColor := Canvas.Pixels[Orig[1].X, Orig[1].Y];
     for iOrig := 1 to NOrig do
-      //Canvas.FloodFill(Orig[iOrig].X, Orig[iOrig].Y, ColoPrec, TFillStyle.fsSurface);  //fsSurface
+      //Canvas.FloodFill(Orig[iOrig].X, Orig[iOrig].Y, PreviousColor, TFillStyle.fsSurface);  //fsSurface
       //FTFloodFill(imgDynMap, Orig[iOrig].X, Orig[iOrig].Y, Canvas.Brush.Color);
-      floodfilltest.FloodFill(imgDynMap.canvas, Orig[iOrig].X, Orig[iOrig].Y, ColoPrec, TFillStyle.fsSurface);
+      floodfilltest.FloodFill(imgDynMap.canvas, Orig[iOrig].X, Orig[iOrig].Y, PreviousColor, TFillStyle.fsSurface);
 
     // Armies
     Canvas.Font.Name := sMapFontName;
@@ -643,7 +643,7 @@ begin
 end;
 
 // Assign a territory to a player
-procedure AssegnaTerritorio(iT, iG: integer);
+procedure AssignTerritory(iT, iG: integer);
 var
   iT2, iProp2: integer;
 begin
@@ -678,7 +678,7 @@ end;
 
 // Place n armies on a territory
 // Placement of armies on a territory
-procedure CollocaArmata(iT, iG, iArmies: integer);
+procedure PlaceArmy(iT, iG, iArmies: integer);
 var
   Before: Integer;
 begin
@@ -691,7 +691,7 @@ begin
     RecordGameAction(AK_PLACEMENT, iG, 0, 0, iT, iArmies, 0, Before);
   // Log
   if arPlayer[iTurn].KeepLog then
-    ScriviLog(IntToStr(iArmies) + ' army(s) placed in ' + arTerritory[iT]
+    WriteGameLog(IntToStr(iArmies) + ' army(s) placed in ' + arTerritory[iT]
       .Name + '.');
   // Update the display and statistics
   DisplayTerritory(iT);
@@ -701,7 +701,7 @@ end;
 
 // Check whether two territories are adjacent
 // Check if two territories are neighboring
-function Confinante(iFrom, iTo: integer): boolean;
+function AreTerritoriesAdjacent(iFrom, iTo: integer): boolean;
 var
   iT: integer;
 begin
@@ -715,7 +715,7 @@ end;
 
 // Check whether a territory is owned and borders enemy territories
 // Check if a territory is proper and borders on enemy territories
-function Confine(iT: integer): boolean;
+function IsTerritoryFront(iT: integer): boolean;
 var
   iC: integer;
 begin

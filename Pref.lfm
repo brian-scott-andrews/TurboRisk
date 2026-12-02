@@ -190,7 +190,7 @@ object fPref: TfPref
     TabOrder = 1
     OnClick = cmdOKClick
   end
-  object cmdAnnulla: TBitBtn
+  object btnCancel: TBitBtn
     Left = 105
     Top = 245
     Width = 81

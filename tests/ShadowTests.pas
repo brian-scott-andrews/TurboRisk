@@ -409,8 +409,8 @@ begin
     RTradeValue[I]:=10+(I-1)*5;
   end;
   for P:=1 to MAXPLAYERS do begin
-    SavedTrades[P]:=arPlayer[P].NScambi;
-    arPlayer[P].NScambi:=0;
+    SavedTrades[P]:=arPlayer[P].CardTrades;
+    arPlayer[P].CardTrades:=0;
   end;
   try
   Payback(0,0,0);
@@ -421,11 +421,11 @@ begin
   Payback(0,8,20);
   Payback(3,2,0);
   Payback(3,5,10);
-  arPlayer[2].NScambi:=7;
+  arPlayer[2].CardTrades:=7;
   Payback(2,3,10);
-  arPlayer[1].NScambi:=1;
+  arPlayer[1].CardTrades:=1;
   Payback(2,3,15);
-  arPlayer[1].NScambi:=0;
+  arPlayer[1].CardTrades:=0;
   Payback(2,3,10);
   SetLength(Params,5);
   Params[0]:=2; Params[1]:=0.75; Params[2]:=4.0;
@@ -617,7 +617,7 @@ begin
     ' Vexer preference and 360 Actuary comparisons without eligible eliminations.');
   finally
     for I:=1 to 8 do RTradeValue[I]:=SavedTradeValues[I];
-    for P:=1 to MAXPLAYERS do arPlayer[P].NScambi:=SavedTrades[P];
+    for P:=1 to MAXPLAYERS do arPlayer[P].CardTrades:=SavedTrades[P];
   end;
 end;
 end.

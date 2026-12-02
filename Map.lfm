@@ -124,7 +124,7 @@ object fMap: TfMap
     TabOrder = 3
     OnClick = cmdOKClick
   end
-  object cmdAnnulla: TBitBtn
+  object btnCancel: TBitBtn
     Left = 545
     Top = 421
     Width = 81

@@ -37,10 +37,10 @@ type
 var
   fStats: TfStats;
 
-  // Aggiorna visualizzazione statistiche
+  // Update the statistics display
 procedure UpdateStats;
 
-// Aggiorna riga selezionata griglia
+// Update the selected grid row
 procedure UpdateGridPos;
 
 implementation
@@ -82,7 +82,7 @@ begin
   fMain.cmdStatistics.Down := false;
 end;
 
-// Aggiorna visualizzazione statistiche
+// Update the statistics display
 procedure UpdateStats;
 var
   iG, iG2, iT: Integer;
@@ -155,18 +155,18 @@ begin
 
 end;
 
-// Aggiorna riga selezionata griglia
+// Update the selected grid row
 procedure UpdateGridPos;
 var
-  Selez: TGridRect;
+  Selection: TGridRect;
 begin
   if not fStats.Visible then
     exit;
-  Selez.Top := iTurn;
-  Selez.Left := 1;
-  Selez.Bottom := iTurn;
-  Selez.Right := 1;
-  fStats.grdStats.Selection := Selez;
+  Selection.Top := iTurn;
+  Selection.Left := 1;
+  Selection.Bottom := iTurn;
+  Selection.Right := 1;
+  fStats.grdStats.Selection := Selection;
 end;
 
 procedure TfStats.GridSetup;

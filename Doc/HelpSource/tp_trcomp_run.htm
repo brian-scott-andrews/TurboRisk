@@ -46,8 +46,8 @@ tested.
 <p>
 Each routine test runs in an isolated game context. Game, territory, player,
 turn-order, random-number and script-runtime state is restored afterwards.
-The edited test context (including player buffers) and routine results are
-returned to TRComp.
+Each run starts with the edited input buffers. Changed output buffers are
+shown in the results pane without replacing those inputs for the next run.
 <p>
 TRComp provides context values directly; it does not load a TRD error snapshot
 or TRS saved game in this workflow. For repeatable tests, use the same context

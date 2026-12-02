@@ -4,7 +4,8 @@ program HistoryWorkflowTests;
 
 uses
   Interfaces, Forms, Classes, SysUtils, StdCtrls, LCLType, Messages,
-  GameResults, Globals, History, SimGameLog, Programs, ActionEngineTests;
+  GameResults, Globals, History, SimGameLog, Programs, Rules, Players, Map,
+  Pref, ActionEngineTests;
 
 const
   LegacyLine = '20261102,3,First Bot,second,third';
@@ -25,6 +26,72 @@ begin
     on E: EConvertError do Exit;
   end;
   raise Exception.Create('Malformed result was accepted: ' + Line);
+end;
+
+procedure TestRenamedFormControls;
+var
+  RulesForm: TfRules;
+  PlayersForm: TfPlayers;
+  MapForm: TfMap;
+  PrefForm: TfPref;
+  ProgramsForm: TfPrograms;
+begin
+  RulesForm := TfRules.Create(nil);
+  try
+    Check(Assigned(RulesForm.optAssignment) and
+      Assigned(RulesForm.optCardUsage) and Assigned(RulesForm.chkFinalMove) and
+      Assigned(RulesForm.panConstant) and Assigned(RulesForm.panProgressive) and
+      Assigned(RulesForm.btnCancel), 'Rules controls failed to load.');
+    Check(Assigned(RulesForm.optCardUsage.OnClick) and
+      Assigned(RulesForm.btnCancel.OnClick), 'Rules handlers failed to load.');
+    RulesForm.optCardUsage.ItemIndex := 0;
+    RulesForm.optCardUsage.OnClick(RulesForm.optCardUsage);
+    Check(RulesForm.panConstant.Enabled and not RulesForm.panProgressive.Enabled,
+      'Combination card controls were not selected.');
+    RulesForm.optCardUsage.ItemIndex := 1;
+    RulesForm.optCardUsage.OnClick(RulesForm.optCardUsage);
+    Check(not RulesForm.panConstant.Enabled and RulesForm.panProgressive.Enabled,
+      'Progressive card controls were not selected.');
+  finally
+    RulesForm.Free;
+  end;
+  PlayersForm := TfPlayers.Create(nil);
+  try
+    Check(Assigned(PlayersForm.optPlayerType) and Assigned(PlayersForm.optCards)
+      and Assigned(PlayersForm.optPlayerType.OnClick),
+      'Player controls or handler failed to load.');
+    PlayersForm.optPlayerType.ItemIndex := 1;
+    PlayersForm.optPlayerType.OnClick(PlayersForm.optPlayerType);
+    Check(not PlayersForm.optCards.Enabled, 'Computer card controls are enabled.');
+    PlayersForm.optPlayerType.ItemIndex := 0;
+    PlayersForm.optPlayerType.OnClick(PlayersForm.optPlayerType);
+    Check(PlayersForm.optCards.Enabled, 'Human card controls are disabled.');
+  finally
+    PlayersForm.Free;
+  end;
+  MapForm := TfMap.Create(nil);
+  try
+    Check(Assigned(MapForm.btnCancel) and Assigned(MapForm.btnCancel.OnClick),
+      'Map cancel control or handler failed to load.');
+  finally
+    MapForm.Free;
+  end;
+  PrefForm := TfPref.Create(nil);
+  try
+    Check(Assigned(PrefForm.btnCancel) and Assigned(PrefForm.btnCancel.OnClick),
+      'Preferences cancel control or handler failed to load.');
+  finally
+    PrefForm.Free;
+  end;
+  ProgramsForm := TfPrograms.Create(nil);
+  try
+    Check(Assigned(ProgramsForm.btnCancel) and
+      Assigned(ProgramsForm.btnCancel.OnClick),
+      'Programs cancel control or handler failed to load.');
+  finally
+    ProgramsForm.Free;
+  end;
+  WriteLn('PASS: translated form controls and handlers.');
 end;
 
 procedure TestProgramPreview;
@@ -217,6 +284,7 @@ begin
   Application.Initialize;
   try
     Run;
+    TestRenamedFormControls;
     TestProgramPreview;
     RunActionEngineTests;
   except

@@ -15,7 +15,7 @@ type
     Label2: TLabel;
     lstPrgFile: TCheckListBox;
     cmdOK: TBitBtn;
-    cmdAnnulla: TBitBtn;
+    btnCancel: TBitBtn;
     function strTran(ctext, cfor, cwith: string): string;
     procedure FormShow(Sender: TObject);
     procedure lstPrgFileClickCheck(Sender: TObject);

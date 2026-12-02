@@ -40,7 +40,7 @@ var Context: TTRCompContext; Params: array of Variant;
     if (Source<>0) or (Target<>0) then
       if (Source<1) or (Source>42) or (Target<1) or (Target>42) or
          (Context.TerritoryOwner[Source]<>1) or (Context.TerritoryOwner[Target]=1) or
-         not Confinante(Source,Target) or (Context.TerritoryArmies[Source]<2) then
+         not AreTerritoriesAdjacent(Source,Target) or (Context.TerritoryArmies[Source]<2) then
         raise Exception.Create('Counterweight returned illegal attack');
   end;
 begin

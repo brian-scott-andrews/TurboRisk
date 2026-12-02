@@ -2,7 +2,7 @@
 Program: Era$or-bot
 Author: Pierre Polet (p.polet@lemel.fr), 10-12-1999
 Description: Here is a bot very hard to kill. It adapts itself  regarding number 
-and in kind of players that it afronte. It conquers continents and protect them.
+and in kind of players that it faces. It conquers continents and protect them.
 }
 
 //             Era$or-bot is one of strongest" bot that
@@ -62,7 +62,7 @@ Var
  T	: integer;
  PF	: integer;
  continent : integer;
- territoire: integer;
+ selectedTerritory: integer;
  ETF	: integer;
  EAF	: integer;
  
@@ -76,7 +76,7 @@ Var
  
   ToTerritory:=0;
   continent:=0;
-  territoire:=0;
+  selectedTerritory:=0;
   score:=0;
   Tscore:=0;
 
@@ -182,11 +182,11 @@ Var
 
 		if Maxratio > Score then begin
 		   Score := Maxratio;
-		   territoire:=T;
+		   selectedTerritory:=T;
 		end;
 	 end; 
  end;
-    ToTerritory:=territoire;
+    ToTerritory:=selectedTerritory;
   if ToTerritory=0 then begin
     Maxratio:=0;
     for T:=1 to 42 do
@@ -202,9 +202,9 @@ Var
  Tscore:	double;
  coef :     double;
 
- Tarrive:	Integer;
- arrive:	integer;
- Tdepart:	Integer;
+ attackTarget:	Integer;
+ candidateTarget:	integer;
+ attackSource:	Integer;
  Continent:	Integer;
  PA:		Integer;
  PT:		Integer;
@@ -220,12 +220,12 @@ Var
  Y:		Integer;
  X:		Integer;
  T:		Integer;
- //agressivite:	double;
+ //aggressiveness:	double;
 
  Begin
  Coef:= 1.3 + double(SplayersCount)/20;
- 	   Tdepart:=0;
-	   Tarrive:=0;
+       attackSource:=0;
+	   attackTarget:=0;
 	For t:= 1 to 42 do begin
 	   Tscore:=-10000;
 	  if tisFront(T) and (Tarmies(T)>2) then Begin
@@ -273,7 +273,7 @@ Var
 		 If EA <> 0 then begin	                 
 		     iF (Tisbordering(T,U)) and (Tismine(U) = False) then begin
 			  Tscore:= double(Tarmies(T)) / double(Tarmies(U));
-			  arrive:=u;
+			  candidateTarget:=u;
 		     end;
 		 end;
 
@@ -281,22 +281,22 @@ Var
                   if trunc(double(Tpressure(T))*(1.3+(double(SplayersCount)/20))) < Tarmies(T) then begin
 		   TWeakestFront(t,ent,ena);
 		   Tscore:= double(Tarmies(T)) / double(EnA);
-		   arrive:= ENT;
+		   candidateTarget:= ENT;
 		  end;
 		 end;
 
 		if Tscore > Coef then begin
 		  coef:= Tscore;
-		  Tdepart:=T;
-		  Tarrive:=arrive;
+		  attackSource:=T;
+		  attackTarget:=candidateTarget;
  		end;
 		end
           end;
 	end;
 
-  if (Tdepart<>0) and (Tarrive<>0) then begin 
-	FromTerritory:=Tdepart;
-        ToTerritory:=Tarrive;  
+  if (attackSource<>0) and (attackTarget<>0) then begin
+	FromTerritory:=attackSource;
+        ToTerritory:=attackTarget;
   end;
 end;
 
