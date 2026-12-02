@@ -7,7 +7,7 @@ reference only and is not used by the game.
 ## Matrix files
 
 `bot-matrix.html` is the current-version reference matrix, built from
-deduplicated `master_results.sgl` data. It uses
+the deduplicated historical master and the recovery ledger in `data\`. It uses
 `current-version-cutoffs.csv` to exclude older source versions from
 the affected bots' current cells while preserving unchanged opponents' evidence.
 Raw historical master rows are retained. It also excludes games involving Actuary
@@ -65,6 +65,33 @@ A historical roster containing both V and its legacy alias retains both seats
 when replayed with current V. These are self-play appearances, not distinct
 opponents; duplicate-player permission applies only to this verified alias
 collapse, not to ordinary tournament rosters.
+
+The completed November 2026 timeout follow-up adds 424 eligible recorded-seed
+recoveries to 923 eligible recoveries retained from the previous overlay.
+Another 306 recorded-seed recoveries (205 from that overlay and 101 newer)
+cross an older Doomstack or Brainless VI strategy boundary and are excluded
+from replacement. The matrix also includes 3,008 independently
+seeded games from the follow-up (1,807 completed and 1,201 time-limited).
+Where a new-seed game was retried, its completed result takes precedence;
+otherwise its original valid outcome is retained. Watchdogs without results
+are excluded. The repository stores the historical rows with normalized LF
+line endings in `data\historical-master.sgl`, the selected outcomes and their
+seed, replay map, case ID and source-log SHA-256 in `data\recovery-ledger.csv`, and
+excluded cases in `data\excluded-recoveries.csv`. The original game logs and
+frozen runtimes are not included; the hashes identify those source logs but
+cannot by themselves verify their contents. The original session's raw
+historical master remains unchanged.
+
+Regenerate all matrix tabs from the repository root with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Doc\Tournament\rebuild-bot-matrix.ps1
+```
+
+The rebuild validates and applies each eligible replacement once, adds each
+independently seeded result once, generates a temporary effective master, and
+leaves the historical data untouched. To regenerate from a different master
+without this ledger, use `update-bot-matrix.ps1 -MasterResults <path>` instead.
 
 The **Exclude ties** checkbox removes the row bot's surviving-at-limit ties
 and equal-elimination-turn completed-game ties from displayed cells, sample sizes, intervals, row/column sorting
