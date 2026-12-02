@@ -256,12 +256,14 @@ when comparing full action sequences.
 Every playable script in `players` starts with **Program**, **Author** and
 **Description**, in that order, with a value on each label's line.
 Credits, AI disclaimers and version notes follow the description.
-Historical source snapshots under `Doc\Tournament\bot-archive` retain their
-original headers for provenance. Check playable headers with
+Historical source snapshots under `Doc\Tournament\bot-archive` generally retain
+their original headers for provenance; exceptions are noted in the archive
+README. Check playable headers with
 `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-TRPHeaders.ps1`.
 
 The supplied CounterVexer v0.1 and v0.2 are bundled as `spoilsguard.trp` and
-`redoubt.trp`; their original snapshots remain unchanged in the archive.
+`redoubt.trp`; archived snapshots retain their code with updated attribution
+headers, as documented in the archive README.
 Spoilsguard weighs survival reserves, eliminations and continent denial, but
 does not check its recorded conquest flag. Redoubt seeks inexpensive attacks
 and uses a separate duel strategy; mid-turn placement can clear its intended
