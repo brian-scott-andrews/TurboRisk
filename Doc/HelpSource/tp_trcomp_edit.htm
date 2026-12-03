@@ -15,8 +15,8 @@ The main window of TRComp is divided into these areas:
 	<li>
 	The <i>menu bar</i> and toolbar provide file, edit, compile and run commands.
 	<li>
-	The <i>editing area</i> is a Pascal source editor with syntax highlighting
-	and line numbers.
+	The <i>editing area</i> is a tabbed Pascal source editor with syntax
+	highlighting and line numbers.
 	<li>
 	The <i>API list</i> is a categorized browser of the documented
 	<a href="tp_api.htm">TurboRisk API functions and procedures</a>.
@@ -33,22 +33,66 @@ The source editor uses Pascal syntax highlighting and line numbers. Use the
 <font class=menu>&nbsp;Edit&nbsp;</font> menu or the toolbar for undo, redo,
 cut, copy and paste.
 <p>
-TRComp tracks unsaved edits and prompts before discarding them. Compile the
+Use <font class=menu>&nbsp;File &gt; New&nbsp;</font> to create another source
+tab with the five required callback stubs, or
+<font class=menu>&nbsp;File &gt; Open...&nbsp;</font> to open a script in its
+own tab. Reopening an already open file selects its existing tab.
+Unsaved edits stay with their tab, and TRComp asks whether to save each changed
+tab when the window closes. Before saving, TRComp compares the file bytes with
+its last loaded or saved contents and asks before overwriting changes made by another
+program. Save As cannot target a file already open in another tab.
+Undo history, bookmarks, breakpoints, the caret and selection stay with their
+tab. Switching tabs resets the selection-only search scope.
+Choose <font class=menu>&nbsp;Edit &gt; Format Source&nbsp;</font> to
+indent Pascal blocks such as <code>begin/end</code>, <code>case</code>,
+<code>try</code>, and <code>repeat/until</code>; formatting preserves statement
+text and multiline comment contents, does not reflow lines, and can be undone.
+Compile the
 current source from the <font class=menu>&nbsp;TRP &gt; Compile&nbsp;</font>
-menu or toolbar button. Double-click a diagnostic with a source location to
-jump to that line. F1 opens the TRP API reference; it is not context-sensitive
-to the symbol under the cursor.
+menu or toolbar button. Compiler errors with source locations are highlighted
+in the editor and shown in the results pane. Double-click a diagnostic with a
+source location to jump to that line; editing the source clears stale highlights.
+With the API list focused, F1 opens the help topic for the selected API entry.
+In the editor, F1 opens the topic for the API identifier at the caret or in the
+selection; otherwise it opens general help. Choose
+<font class=menu>&nbsp;Help &gt; User's guide...&nbsp;</font> or
+<font class=menu>&nbsp;Help &gt; TRP Reference guide...&nbsp;</font> for
+the TRComp guide or API reference. Choose
+<font class=menu>&nbsp;Edit &gt; Preferences&nbsp;</font> to configure font
+size, tab width, line numbers, and compiler directive behavior. See
+<a href="tp_trcomp_run.htm">Running a TRP routine</a> for editor shortcuts and
+the runtime log window.
+<p>
+Press Ctrl+Space to complete a documented TurboRisk API name or a procedure
+or function declared in the current source. Type part of the name to narrow
+the case-insensitive suggestions, then press Enter to replace the identifier
+prefix. Suggestions include API parameter and result types, or the declaration
+signature of a routine in the current source.
+<p>
+Place the caret on a routine identifier and press F12 to go to its declaration.
+Press Shift+F12 to list references in the current source; double-click a result
+to open its line.
+<p>
+Press F9 to toggle a breakpoint on the current line. When testing a routine,
+execution pauses at breakpoints and offers Continue, Step Into, Step Over, and
+Stop. The debugger dialog shows current parameters, local variables, and globals.
+Stopping reports an interrupted run without applying its output parameters.
+Editing the source clears line-based breakpoints.
 
 <h2>The API list</h2>
 
 The <i>API list</i> contains the TurboRisk API calls grouped by category.
+Hover over an API entry to see its signature and a brief purpose based on the
+help topics. Entries without a documented purpose show their signature.
 <p>
 Double-click an API name to insert it at the editor's current caret position.
+The same API names are available through editor completion.
 
 <h2>The routine list</h2>
 
 The routine list is refreshed as the source changes and contains the procedure
-and function declarations recognized by TRComp.
+and function declarations recognized by TRComp, plus <b>[Main program]</b>
+to test the main block alone.
 <p>
 Double-click a routine to move the editor caret to its declaration. Select a
 routine and choose <font class=menu>&nbsp;TRP &gt; Run selected routine...&nbsp;</font>

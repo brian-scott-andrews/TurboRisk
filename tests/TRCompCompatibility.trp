@@ -1,0 +1,91 @@
+{ Compiler/API compatibility fixture, not a playable strategy. }
+
+procedure Assignment(var ToTerritory: integer);
+begin ToTerritory := 0; end;
+procedure Placement(var ToTerritory: integer);
+begin ToTerritory := 0; end;
+procedure Attack(var FromTerritory, ToTerritory: integer);
+begin FromTerritory := 0; ToTerritory := 0; end;
+procedure Occupation(FromTerritory, ToTerritory: integer; var Armies: integer);
+begin Armies := 0; end;
+procedure Fortification(var FromTerritory, ToTerritory, Armies: integer);
+begin FromTerritory := 0; ToTerritory := 0; Armies := 0; end;
+
+procedure ApiCompatibility;
+var
+  Score, TT, PL, EA, PT, PA, ET, Leader, T, A: integer;
+  V: double;
+begin
+  Score := 0;
+  if (TName(1) = 'Alaska') and (TName(0) = '?') and
+    (TName(43) = '?') then Score := Score + 1;
+  if (TOwner(0) = -1) and (TArmies(43) = -1) and
+    (TContinent(0) = -1) and (TBordersCount(43) = -1) and
+    (TBorder(0, 1) = -1) and (TFrontsCount(0) = -1) and
+    (TFront(0, 1) = -1) and (TPressure(43) = -1) and
+    (TDistance(0, 1) = -1) and (TPathToFront(43) = -1) and
+    not TIsBordering(0, 1) and not TIsFront(43) and
+    not TIsMine(0) and not TIsEntry(43) and TIsBordering(1, 2) and
+    (TBorder(1, 1) = 2) and (TDistance(1, 2) = 1) then
+    Score := Score + 2;
+  TT := 71; PL := 72; EA := 73;
+  if not TStrongestFront(0, TT, EA) and
+    not TWeakestFront(43, TT, EA) and
+    (TT = 71) and (PL = 72) and (EA = 73) then
+    if not TShortestPath(0, 1, TT, PL) and
+      not TWeakestPath(1, 43, TT, PL, EA) and
+      (TT = 0) and (PL = 0) and (EA = 0) then
+      if TShortestPath(1, 2, TT, PL) then
+        if (TT = 2) and (PL = 1) then
+          if TWeakestPath(1, 2, TT, PL, EA) then
+            if (TT = 2) and (PL = 1) and (EA >= 0) then
+              Score := Score + 4;
+  if (PMe >= 1) and (PMe <= 10) and (PName(0) = '?') and
+    (PProgram(11) = '?') and not PActive(0) and not PAlive(11) and
+    not PHuman(0) and (PArmiesCount(0) = -1) and
+    (PNewArmies(11) = -1) and (PTerritoriesCount(0) = -1) and
+    (PCardCount(11) = -1) and (PCardTurnInValue(0) = -1) then
+    Score := Score + 8;
+  PT := 81; PA := 82; ET := 83; EA := 84;
+  Leader := 85; T := 86; A := 87;
+  if (COwner(0) = -1) and (CBonus(7) = -1) and
+    (CTerritoriesCount(0) = -1) and (CTerritory(7, 1) = -1) and
+    (CEntriesCount(0) = -1) and (CEntry(7, 1) = -1) and
+    (CBordersCount(0) = -1) and (CBorder(7, 1) = -1) and
+    not CAnalysis(0, PT, PA, ET, EA) and
+    not CLeader(7, Leader, T, A) and
+    (PT = 81) and (PA = 82) and (ET = 83) and (EA = 84) and
+    (Leader = 85) and (T = 86) and (A = 87) then
+    Score := Score + 16;
+  if (SPlayersCount >= 0) and (SPlayersCount <= 10) and
+    (SAlivePlayersCount >= 0) and
+    (SAlivePlayersCount <= SPlayersCount) then begin
+    if SConquest then V := 1 else V := 0;
+    if SCardsBasedOnCombo then V := V + 1;
+    Score := Score + 32;
+  end;
+  V := URandom(0);
+  if (V >= 0) and (V < 1) and (URandom(1) = 0) then begin
+    V := URandom(10);
+    if (V >= 0) and (V < 10) and (V = Trunc(V)) then
+      Score := Score + 64;
+  end;
+  UBufferSet(1, 73);
+  UBufferSet(0, 999); UBufferSet(501, 999);
+  UBufferSet(500, 9.5);
+  if (UBufferGet(0) = -1) and (UBufferGet(501) = -1) and
+    (UBufferGet(1) = 73) and (UBufferGet(500) = 9.5) then
+    Score := Score + 128;
+  ULogOn; ULogOff;
+  UMessageOn; UMessageOff;
+  UDialogOn; UDialogOff;
+  USnapShotOn; USnapShotOff;
+  ULog('disabled'); UMessage('disabled');
+  V := UDialog('disabled', 'OK');
+  UTakeSnapshot('disabled');
+  UBufferSet(1, Score);
+  UAbortGame;
+end;
+
+begin
+end.

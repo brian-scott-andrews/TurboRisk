@@ -88,9 +88,8 @@ end;
 procedure LoadMap;
 var
   IniFile: TIniFile;
-  VectorBitmap, BackgroundBitmap: TBitmap;
   i, iT: integer;
-  sBitmapFile, sVectorFile, sBackgroundFile, sSection, sMapPath: string;
+  sSection, sMapPath: string;
 begin
 
   // load map data
@@ -104,8 +103,6 @@ begin
       iMapFontSize := ReadInteger('Map', 'FontSize', 8);
       tMapTextFG := ReadInteger('Map', 'TextFG', clBlack);
       tMapTextBG := ReadInteger('Map', 'TextBG', clWhite);
-      sVectorFile := ReadString('Map', 'VectorFile', '');
-      sBackgroundFile := ReadString('Map', 'BackgroundFile', '');
       // load territories
       for iT := 1 to MAXTERRITORIES do begin
         with arTerritory[iT] do begin
@@ -124,31 +121,7 @@ begin
     IniFile.Free;
   end;
 
-  sBitmapFile := sMapPath + ChangeFileExt(sMapFile, '.bmp');
-  if sVectorFile <> '' then begin
-    sVectorFile := sMapPath + ExtractFileName(sVectorFile);
-    if sBackgroundFile <> '' then begin
-      sBitmapFile := sMapPath + ExtractFileName(sBackgroundFile);
-      BackgroundBitmap := TBitmap.Create;
-      VectorBitmap := TBitmap.Create;
-      try
-        if not FileExists(sBitmapFile) then
-          raise Exception.CreateFmt('Map background not found: %s', [sBitmapFile]);
-        BackgroundBitmap.LoadFromFile(sBitmapFile);
-        RenderSVGToBitmap(sVectorFile, VectorBitmap, True,
-          BackgroundBitmap.Width, BackgroundBitmap.Height);
-        BaseMap.Assign(BackgroundBitmap);
-        BaseMap.Canvas.Draw(0, 0, VectorBitmap);
-      finally
-        VectorBitmap.Free;
-        BackgroundBitmap.Free;
-      end;
-    end
-    else
-      RenderSVGToBitmap(sVectorFile, BaseMap);
-  end
-  else
-    BaseMap.LoadFromFile(sBitmapFile);
+  LoadMapArtwork(sMapPath + sMapFile, BaseMap);
 
   if bG_TRSim then begin // TRSim
     fSimMap.imgMap.Picture.Assign(BaseMap);

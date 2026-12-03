@@ -95,6 +95,8 @@ type
     procedure mnuHelGroupClick(Sender: TObject);
     function GetLHelpFilename: string;
   private
+    procedure RestoreGameFile(const FileName: string);
+    procedure RestoreStartupGame(Data: PtrInt);
   public
     { Public declarations }
   end;
@@ -127,6 +129,23 @@ begin
   // remove splash screen
   fSplashScreen.Hide;
   fSplashScreen.Free;
+  if (ParamCount > 0) and (ParamStr(1) = '--restore') then
+    Application.QueueAsyncCall(RestoreStartupGame, 0);
+end;
+
+procedure TfMain.RestoreStartupGame(Data: PtrInt);
+begin
+  if ParamCount <> 2 then begin
+    MessageDlg('Restore game', 'Expected a saved-game path after --restore.',
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+  if not FileExistsUTF8(ParamStr(2)) then begin
+    MessageDlg('Restore game', 'Saved game not found: ' + ParamStr(2),
+      mtError, [mbOK], 0);
+    Exit;
+  end;
+  RestoreGameFile(ParamStr(2));
 end;
 
 procedure TfMain.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
@@ -202,26 +221,32 @@ end;
 procedure TfMain.mnuFilRestoreClick(Sender: TObject);
 begin
   dlgOpen.InitialDir := sG_AppPath;
-  if dlgOpen.Execute then begin
-    Screen.Cursor := crHourGlass;
-    panStatus.Panels[2].Text := 'Restoring game, please wait...';
+  if dlgOpen.Execute then
+    RestoreGameFile(dlgOpen.FileName);
+end;
+
+procedure TfMain.RestoreGameFile(const FileName: string);
+begin
+  Screen.Cursor := crHourGlass;
+  panStatus.Panels[2].Text := 'Restoring game, please wait...';
+  try
     Application.ProcessMessages;
     GameCleanup;
-    RestoreGame(dlgOpen.FileName);
+    RestoreGame(FileName);
+  finally
     Screen.Cursor := crDefault;
     panStatus.Panels[2].Text := '';
-    if GameState = gsStopped then begin
-      GameCleanup;
-      exit;
-    end;
-    MostraIstruzioni;
-    UpdateGridPos;
-    // save and restore enabled (though meaningless)
-    mnuFilSave.Enabled := true;
-    cmdSaveGame.Enabled := true;
-    mnuFilRestore.Enabled := true;
-    cmdRestoreGame.Enabled := true;
   end;
+  if GameState = gsStopped then begin
+    GameCleanup;
+    exit;
+  end;
+  MostraIstruzioni;
+  UpdateGridPos;
+  mnuFilSave.Enabled := true;
+  cmdSaveGame.Enabled := true;
+  mnuFilRestore.Enabled := true;
+  cmdRestoreGame.Enabled := true;
 end;
 
 procedure TfMain.mnuFilExitClick(Sender: TObject);

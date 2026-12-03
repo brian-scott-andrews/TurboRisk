@@ -21,11 +21,13 @@
 
 <h3>Description</h3>
 
-Finds the shortest path to go from territory T to the closest front territory
+Finds the shortest path from territory T to the closest front territory,
+using a path through territories owned by the current player.
 <p>
 Returns the number of the first territory in the path.
 <p>
-Returns 0 if T is itself a front, -1 if T is out of range.
+Returns 0 if T is itself a front or no front can be reached through owned
+territories. Returns -1 if T is out of range.
 
 </body>
 </html>

@@ -13,51 +13,228 @@
 Use the <font class=menu>&nbsp;TRP&nbsp;</font> menu or toolbar to compile the
 source and test an individual routine.
 
+<h2>Appearance</h2>
+
+TRComp starts in dark mode. Choose
+<font class=menu>&nbsp;View &gt; Dark mode&nbsp;</font> to switch between dark
+and light. The choice is saved when TRComp closes. Native Windows menus,
+buttons, scrollbars and system dialogs follow Windows styling.
+
+<h2>Editor preferences</h2>
+
+Choose <font class=menu>&nbsp;Edit &gt; Preferences&nbsp;</font> to set the
+editor font size, tab width, and line-number visibility. These values are saved
+in the <code>[Edit]</code> section of <code>TRComp.ini</code> when TRComp closes.
+The <b>Compiler</b> tab selects conditional-directive behavior for Compile
+and Run. <b>Game compatible</b> (the default) uses the game's preprocessor;
+<b>Historical TRComp</b> treats conditional directives as comments, matching
+focused original-compiler observations. The game may compile and execute a
+script differently in historical mode. This choice is saved in the
+<code>[Compiler]</code> section when TRComp closes.
+Historical mode changes directive processing only: it still uses the current
+runtime and API catalog, including modern APIs unavailable in original TRComp.
+
+<h2>Code folding</h2>
+
+Use the folding gutter to collapse or expand individual Pascal blocks. Use
+<font class=menu>&nbsp;Edit &gt; Fold all&nbsp;</font> or
+<font class=menu>&nbsp;Edit &gt; Expand all&nbsp;</font> for the whole source.
+Folding does not change the script.
+The current source line is highlighted, and the toolbar displays the caret's
+line and column.
+
+<h2>Editing and bookmarks</h2>
+
+Open the Find/Replace bar with Ctrl+F or Ctrl+H. Use F3 and Shift+F3 to search
+for the next or previous match. The Find and Replace dropdowns retain text for
+the current session. Options include case sensitivity, whole words,
+backwards direction, selection-only scope, and regular expressions. Replace
+and Replace All ask for confirmation on each match.
+
+Choose <font class=menu>&nbsp;Edit &gt; Indent&nbsp;</font> or
+<font class=menu>&nbsp;Edit &gt; Unindent&nbsp;</font> to indent the current
+line or selection; the shortcuts are Ctrl+Shift+I and Ctrl+Shift+U. Set,
+navigate to, or clear numbered bookmarks from
+<font class=menu>&nbsp;Edit &gt; Bookmarks&nbsp;</font>. Ctrl+Shift+1-9 sets
+bookmarks, and Ctrl+1-9 navigates to them. Bookmark 0 is available from the
+menu without a keyboard shortcut.
+Undo and Redo follow the editor history; Cut and Copy are enabled when text is
+selected, and Paste is available when the editor is writable. Find,
+Compile, Run, and bookmark navigation commands are enabled when their required
+search text, source, routine selection, or bookmark is available.
+Ctrl+A selects all source. Ctrl+T deletes the word at the caret, Ctrl+Y deletes
+the current line, and Ctrl+Shift+Z redoes. Ctrl+Shift+I and Ctrl+Shift+U indent
+and unindent; Ctrl+Shift+N, Ctrl+Shift+C, and Ctrl+Shift+L select normal,
+column, and line selection modes. Right-click the editor for the context menu.
+With the API tree focused, F1 opens the help topic for the selected API entry.
+In the editor, F1 uses the API identifier at the caret or in the selection;
+otherwise it opens general help. The Help menu provides separate User's guide
+and TRP Reference guide commands.
+
 <h2>Compile</h2>
+
+Use <font class=menu>&nbsp;File &gt; New&nbsp;</font> to start with the five
+required callback stubs, then use
+<font class=menu>&nbsp;Open&nbsp;</font>, <font class=menu>&nbsp;Save&nbsp;</font>
+and <font class=menu>&nbsp;Save As&nbsp;</font> to manage TRP files.
+<font class=menu>&nbsp;Reopen&nbsp;</font> reloads the current file from disk.
+TRComp prompts before discarding unsaved edits.
+The icon-only toolbar provides file, edit, search, indentation, compile,
+run and context actions; hover over an icon to see its purpose. Save As uses
+the Save icon with a red corner dot.
 
 The compilation is a process where your source code is checked for possible syntax errors
 and - if there aren't - is converted into a more compact form suitable to be used by
 the TurboRisk script interpreter.
 <p>
 Compilation checks the source and verifies that the required TurboRisk
-procedures are present with compatible declarations. TurboRisk also compiles
-TRPs when they are loaded into a game.
+procedures are present with compatible declarations. Missing callbacks are
+listed together. TurboRisk also compiles TRPs when they are loaded into a game.
 
 <h2>Run</h2>
 
 Choose <font class=menu>&nbsp;TRP &gt; Run selected routine...&nbsp;</font>
 to test a procedure or function from the current source.
+Unlike original TRComp, the current routine tester accepts helper-only or
+incomplete TRP source without all five game callbacks. Any callback that is
+declared must still have its correct signature. Passing an isolated routine
+test is not a substitute for Compile before using the script in a game.
+<p>
+Select <b>[Main program]</b> to run only the main block. Named routine tests
+run the main block first, as game initialization does; a focused original
+TRComp 2.0.4 probe did not initialize before named routines. To reproduce that
+behavior, choose
+<font class=menu>&nbsp;TRP &gt; Run selected routine without initialization...&nbsp;</font>.
+Every run compiles the current editor text and creates fresh script globals,
+even without initialization. Original TRComp retained globals between calls
+while its modal runner stayed open, resetting them after editing and reopening
+the runner. The current tester deliberately keeps runs independent.
+<p>
+In the context editor, input buffers are shared by default. Enable
+<font class=menu>&nbsp;Separate player inputs&nbsp;</font> to edit a separate
+set for each player, initially copied from the shared values. Switching modes
+preserves both sets. The clear button resets the displayed inputs; canceling
+the editor discards the edits. Accepting commits changes to TRComp's in-memory
+context for later runs, but the context is not saved to a separate file and
+does not survive an application restart.
 <p>
 TRComp asks for a game context, then prompts for the selected routine's
 parameters. After execution, the results pane shows modified <code>var</code>
 parameters, a function result, and captured <code>UMessage</code>,
-<code>ULog</code>, <code>UDialog</code> and snapshot requests.
+<code>ULog</code> and <code>UDialog</code> calls. Enabled
+<code>UMessage</code> and <code>UDialog</code> calls also display dialogs;
+<code>UDialog</code> returns the chosen button number.
+Imported action history is available through <code>HCount</code> and
+<code>HGet</code> in isolated, repeatable tests. Synthetic contexts and older
+saves without history have no recorded actions. Runner snapshots retain the
+imported history.
+The parameter grid keeps names and types read-only and edits values only.
+Strings, Booleans and numeric values are validated when you run the routine.
+Invalid values stop the run and leave an explanation visible in the results
+pane.
+Value parameters keep their entered values; only <code>var</code> parameters
+are written back. <code>Int64</code> retains integer precision, and
+<code>Currency</code> uses fixed-point conversion and result formatting with
+up to four decimal places. Floating-point inputs must be finite, and
+<code>Single</code> inputs must fit its range. The GUI's
+<code>Real</code>/<code>Extended</code> input and Variant result boundary uses
+Double precision; it does not promise the original 80-bit Extended range.
+<code>Char</code>, arrays and user-defined parameter/result types are not
+supported by this dialog and produce an explicit diagnostic.
 <p>
-Testing a routine is not a full game simulation and does not write snapshot
-files.
+Original TRComp accepted ordinary numeric and <code>AnsiString</code>
+parameters/results, but probes exposed truncated large <code>Int64</code>
+outputs, an unsigned boundary input silently becoming zero, rejected Boolean
+and default-String parameters, and blank default-String/Char results.
+The current runner intentionally does not reproduce those defects:
+Boolean and String values and large integer results are supported.
+<p>
+Choose <font class=menu>&nbsp;TRP &gt; Log window&nbsp;</font> to view captured
+<code>ULog</code> entries separately; use <b>Clear log</b> to remove them.
+Unlike the historical <code>TEdisNumEdit</code> controls, the replacement
+<code>TStringGrid</code> does not constrain keystrokes as you type.
+<p>
+Testing a routine is not a full game simulation. When <code>USnapShot</code> is
+enabled, <code>UTakeSnapshot</code> writes a <code>.trd</code> file under the
+application's <code>Dump</code> folder and reports the file path.
+The test runner stops after 10,000,000 PascalScript instructions across script
+initialization and the selected routine, and reports when the limit is
+exceeded. This limit applies only to TRComp tests, not scripts running in a
+game.
 
 <h2>Execution context</h2>
 
 TRComp creates an editable test context for each run. Set up the game details
-your routine reads, including players, territory owners and armies, turn
-information, card rules, and player buffers. The context can be incomplete;
+your routine reads, including players, territory owners and armies, the
+current player and conquest flag, card rules, and player buffers. The context can be incomplete;
 it is the user's responsibility to make it consistent with the routine being
 tested.
+Open it without running a routine using the toolbar's Context icon or
+<font class=menu>&nbsp;TRP &gt; Test context...&nbsp;</font>.
+<p>
+New players start as human with an empty program. Editing or choosing a program
+sets the computer flag according to whether the program is empty; the flag can
+then be overridden independently. Imported player status is retained.
+An explicit imported computer flag survives an empty program name; original
+TRComp normalized that combination to human when its context opened.
+Human players' imported program names are cleared in both versions.
 <p>
 Each routine test runs in an isolated game context. Game, territory, player,
 turn-order, random-number and script-runtime state is restored afterwards.
-The edited test context (including player buffers) and routine results are
-returned to TRComp.
+Each run starts with the edited player-buffer inputs, which remain unchanged
+for repeat runs. Changed buffer outputs appear in the results pane along with
+the routine results.
+Script <code>URandom</code> uses its own per-run FPC generator, without advancing
+or reseeding the application's existing random stream. It does not reproduce
+the original Delphi random sequence. Normal GUI runs use a fresh time-derived
+seed, so repeating the same context and parameters does not freeze random
+choices. Utility dialogs do not copy the log to the clipboard; clipboard
+editing remains an explicit editor action.
 <p>
-TRComp provides context values directly; it does not load a TRD error snapshot
-or TRS saved game in this workflow. For repeatable tests, use the same context
-and parameter values.
+Choose <b>Load TRD/TRG...</b> in the context editor to import an error snapshot's
+current player, card rule, player details and cards, card-trade values, player
+colors, keep-log and card-handling settings, utility flags, current player
+buffers, error message, and territory owners and armies. Imported color,
+keep-log, card-handling, and utility values are retained per player but cannot
+be edited in the context dialog. The import does not restore map identity,
+player rank, first-player or turn order, starting-army and custom card-trade
+rules, non-current-player buffers, or full game state. When present, the
+replacement retains per-card counts and <code>CardTrades</code> values beyond
+the historical context's total-card count and <code>CTIV</code>.
+<p>
+TRG files containing TurboRisk INI-format saved-game data import the same
+context fields, plus separate buffers for every player and the saved card-trade
+schedule. TRD and TRG imports also retain available action history.
+Map identity, rank, turn order, starting-army rules
+and full game state are not restored. Historical help mentions TRS, but an
+independent TRS file format or producer has not been verified, and TRS import
+is not supported. For repeatable
+tests, use the same context and parameter values.
+<p>
+To play a saved game, choose <b>File &gt; Open saved game in TurboRisk...</b>.
+TurboRisk must be installed beside TRComp with its normal assets and player
+scripts. Saved games do not record the map identity; select the correct map
+in TurboRisk before opening the save.
+<p>
+The <b>Message</b> tab displays the error message imported from a TRD snapshot.
+It is read-only and is preserved when the context is saved for the run.
+<p>
+On the Map tab, choose <b>Load map...</b> to display a TurboRisk map, including
+SVG-backed maps with optional bitmap backgrounds. Select a quick-assignment
+player and army count, then left-click a territory to assign it; selecting
+player 0 clears its owner and armies. You can also edit values in the grid.
+<b>Random</b> assigns each territory to an active player with 1 to
+<b>Max armies</b> armies; invalid or smaller limits are reported and normalized
+to 1. Where the map defines territory flood-fill and label coordinates, the
+display overlays the owner's color and army count. Right-click a territory to
+open the <b>Assign Territory</b> dialog and edit its player and armies; player 0
+clears the owner and armies.
 
 <h2>Results and logging</h2>
 
 The results pane shows the routine's return value and changed parameters.
-Utility calls such as <code>ULog</code> and <code>UMessage</code> are captured
-instead of being handled as they would be in a full game. These outputs help
+Utility calls such as <code>ULog</code> and <code>UMessage</code> are captured;
+enabled messages also display a dialog. These outputs help
 debug a routine but do not reproduce every game lifecycle event.
 
 </body>

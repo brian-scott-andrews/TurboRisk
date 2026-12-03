@@ -26,7 +26,8 @@ Displays message M in a modal window, and waits until the user presses one of th
 	<li>
 	M is a string that can contain line breaks, obtained by incorporating CR+LF characters in the string.
 	<li>
-	B is a comma-separated list of button names, for a maximum of 5 buttons.
+	B is a semicolon-separated list of up to 5 button positions.
+	An empty entry hides that button without renumbering later positions.
 </ul>	
 <p>
 <i>Examples:</i>
@@ -66,8 +67,11 @@ enabled with a call to <a href='api_udialogon.htm'>UDialogOn</a>. By default UDi
 <br>
 If UDialog gets called without a previous call to UDialogOn, it always returns 0.
 <p>
-When UDialog is called, TurboRisk copies the content of the Log window into the clipboard, so as you can paste and
-examine it in the Notepad or any other text editor of your choice.
+In the TurboRisk game GUI, an enabled UDialog call also copies the Log window
+to the clipboard for examination in a text editor. TRComp instead captures the
+request in its results and displays the dialog without copying the log.
+Non-interactive TRComp runner callers without a dialog handler capture the
+request and return 0.
 <p>
 <u>UDialog is intended as a debug tool and should not be used in TRPs to be released in the public domain.</u>
 

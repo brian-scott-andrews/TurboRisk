@@ -1,0 +1,141 @@
+{ Runner conversion, callback ABI and state probe, not a playable strategy. }
+procedure Assignment(var ToTerritory: integer);
+begin UBufferSet(10, ToTerritory); ToTerritory := ToTerritory + 11; end;
+procedure Placement(var ToTerritory: integer);
+begin UBufferSet(10, ToTerritory); ToTerritory := ToTerritory + 13; end;
+procedure Attack(var FromTerritory, ToTerritory: integer);
+begin
+  UBufferSet(10, FromTerritory); UBufferSet(11, ToTerritory);
+  FromTerritory := FromTerritory + 17; ToTerritory := ToTerritory + 19;
+end;
+procedure Occupation(FromTerritory, ToTerritory: integer; var Armies: integer);
+begin
+  UBufferSet(10, FromTerritory); UBufferSet(11, ToTerritory);
+  UBufferSet(12, Armies);
+  FromTerritory := 101; ToTerritory := 102; Armies := Armies + 23;
+end;
+procedure Fortification(var FromTerritory, ToTerritory, Armies: integer);
+begin
+  UBufferSet(10, FromTerritory); UBufferSet(11, ToTerritory);
+  UBufferSet(12, Armies);
+  FromTerritory := FromTerritory + 29;
+  ToTerritory := ToTerritory + 31; Armies := Armies + 37;
+end;
+
+procedure ResetProbe;
+begin UBufferSet(10, 0); UBufferSet(11, 0); UBufferSet(500, 0); end;
+
+function ScalarByte(A: Byte; var B: Byte): Byte;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarShortInt(A: ShortInt; var B: ShortInt): ShortInt;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarWord(A: Word; var B: Word): Word;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarSmallInt(A: SmallInt; var B: SmallInt): SmallInt;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarLongWord(A: LongWord; var B: LongWord): LongWord;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarInteger(A: Integer; var B: Integer): Integer;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarInt64(A: Int64; var B: Int64): Int64;
+begin
+  if A = 9007199254740993 then UBufferSet(10, 1);
+  if B = 9007199254740993 then UBufferSet(11, 1);
+  A := 1; B := B + 2; Result := B + A; UBufferSet(500, 1);
+  if B = 9007199254740995 then UBufferSet(12, 1);
+  if Result = 9007199254740996 then UBufferSet(13, 1);
+end;
+function ScalarSingle(A: Single; var B: Single): Single;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarDouble(A: Double; var B: Double): Double;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarExtended(A: Extended; var B: Extended): Extended;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarCurrency(A: Currency; var B: Currency): Currency;
+begin
+  UBufferSet(10, A); UBufferSet(11, B);
+  A := 1; B := B + 2; Result := A + B + 3; UBufferSet(500, 1);
+end;
+function ScalarBoolean(A: Boolean; var B: Boolean): Boolean;
+begin
+  if A then UBufferSet(10, 1) else UBufferSet(10, 0);
+  if B then UBufferSet(11, 1) else UBufferSet(11, 0);
+  A := not A; B := not B; Result := A; UBufferSet(500, 1);
+end;
+function ScalarAnsiString(A: AnsiString; var B: AnsiString): AnsiString;
+begin
+  UBufferSet(10, Length(A)); UBufferSet(11, Length(B));
+  A := 'local'; B := B + ':' + A; Result := B + '!'; UBufferSet(500, 1);
+end;
+function ScalarString(A: String; var B: String): String;
+begin
+  UBufferSet(10, Length(A)); UBufferSet(11, Length(B));
+  A := 'local'; B := B + ':' + A; Result := B + '!'; UBufferSet(500, 1);
+end;
+function StringResult: String;
+begin Result := 'string result'; UBufferSet(500, 1); end;
+function CharResult: Char;
+begin Result := 'Z'; UBufferSet(500, 1); end;
+
+function NativeAbi: Integer;
+var PT, PA, ET, EA: Integer; S: String;
+begin
+  Result := 0;
+  PT := 81; PA := 82; ET := 83; EA := 84;
+  if CAnalysis(1, PT, PA, ET, EA) and
+    (PT = 0) and (PA = 0) and (ET = 9) and (EA = 27) then
+    Result := Result + 1;
+  if CAnalysis(4, PT, PA, ET, EA) and
+    (PT = 6) and (PA = 18) and (ET = 0) and (EA = 0) then
+    Result := Result + 2;
+  S := TName(1) + '|' + PName(2);
+  if S = 'Alaska|Probe Two' then Result := Result + 4;
+  UBufferSet(499, -9.5);
+  if UBufferGet(499) = -9.5 then Result := Result + 8;
+  if TIsBordering(1, 2) and not TIsBordering(1, 42) then
+    Result := Result + 16;
+  UBufferSet(498, Result);
+end;
+
+procedure StateConstants;
+var T, C: Integer;
+begin
+  for T := 1 to 42 do UBufferSet(100 + T, TContinent(T));
+  for C := 1 to 6 do UBufferSet(200 + C, CBonus(C));
+  UBufferSet(1, PMe);
+  if SCardsBasedOnCombo then UBufferSet(2, 1) else UBufferSet(2, 0);
+  if SConquest then UBufferSet(3, 1) else UBufferSet(3, 0);
+  UBufferSet(4, PCardTurnInValue(PMe));
+  UBufferSet(5, PCardCount(PMe));
+  UBufferSet(6, SPlayersCount);
+  UBufferSet(7, UBufferGet(500));
+end;
+begin
+end.

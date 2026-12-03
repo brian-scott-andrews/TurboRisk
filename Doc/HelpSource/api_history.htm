@@ -71,7 +71,9 @@ UBufferSet(500, HCount);
 resets for a new game. Large games use proportionally more memory.
 New saved games preserve actions and buffer cursors together. Older saved games
 have no earlier history, so observation starts when they are loaded.
-TRComp's synthetic test contexts have no history (HCount = 0).
+TRComp imports available history from TRG saved games and TRD snapshots for
+isolated routine tests; synthetic contexts and older files without history
+have no recorded actions (HCount = 0).
 History access does not provide persistent cross-game opponent profiles.</p>
 <h2>Logging</h2>
 <p>In TurboRisk's <a href="tr_view_log.htm">Log window</a>, use

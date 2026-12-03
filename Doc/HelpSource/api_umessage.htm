@@ -32,8 +32,11 @@ UMessage('First line'+#13#10+'Second line');
 The message window actually appears only if UMessage has been
 enabled with a call to <a href='api_umessageon.htm'>UMessageOn</a>. By default UMessage is off.
 <p>
-When UMessage is called, TurboRisk copies the content of the Log window into the clipboard, so as you can paste and
-examine it in the Notepad or any other text editor of your choice.
+In the TurboRisk game GUI, an enabled UMessage call also copies the Log window
+to the clipboard for examination in a text editor. TRComp instead captures the
+message in its results and displays the dialog without copying the log.
+Non-interactive TRComp runner callers without a dialog handler only capture
+the message.
 <p>
 <u>UMessage is intended as a debug tool and should not be used in TRPs to be released in the public domain.</u>
 

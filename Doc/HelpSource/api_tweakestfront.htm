@@ -26,10 +26,13 @@ Returns false if T is out of range, otherwise true.
 The "var" variables will contain information on territory T:
 <ul>
 	<li>
-	ET: number of the weakest enemy's territory bordering on T, 0 if T has not fronts.
+	ET: number of the bordering territory not owned by the current player
+	with the fewest armies, or 0 if there is no candidate.
 	<li>
-	EA: enemy's armies on territory ET.
+	EA: armies on territory ET, or 0 when ET is 0.
 </ul>
+<p>
+Unassigned neighbors are also considered, including those with zero armies.
 
 </body>
 </html>

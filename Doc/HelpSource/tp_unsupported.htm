@@ -27,10 +27,11 @@ Delphi/FPC runtime to TRPs. In particular, do not assume that host-language
 features such as arbitrary class libraries, operating-system calls, DLL
 loading or inline assembler are available to a script.
 <p>
-Use TRComp's compiler as the authoritative check for a particular script and
-consult the API reference for the functions it can call. If a script compiles
-but depends on undocumented runtime behavior, it may still fail when run by
-TurboRisk.
+Check scripts with TRComp in <b>Game compatible</b> compiler mode and consult
+the API reference for the functions they can call. <b>Historical TRComp</b>
+mode treats conditional directives differently from the game; see
+<a href="tp_trcomp_run.htm">Running a TRP</a>. Successful compilation does
+not prove correct runtime behavior, so also check the script in TurboRisk.
 
 </body>
 </html>

@@ -662,6 +662,10 @@ begin
     result := 0;
     exit;
   end;
+  if bTRCompRunning and arPlayer[P].TRCompHasSnapshotTradeValue then begin
+    result := arPlayer[P].TRCompSnapshotTradeValue;
+    exit;
+  end;
   with arPlayer[P] do begin
     if NScambi < 8 then
       result := RTradeValue[NScambi + 1]
@@ -1118,8 +1122,11 @@ procedure UMessage(M: string);
 // display a modal window with message M
 begin
   if arPlayer[iTurn].UMessageEnabled then begin
-    if bTRCompRunning then
-      sTRCompRuntimeLog := sTRCompRuntimeLog + 'Message: ' + M + LineEnding
+    if bTRCompRunning then begin
+      sTRCompRuntimeLog := sTRCompRuntimeLog + 'Message: ' + M + LineEnding;
+      if Assigned(TRCompDialogHandler) then
+        TRCompDialogHandler(M, 'Ok');
+    end
     else if bTRSimCLI then
       WriteLn(arPlayer[iTurn].Name + ' - ' + M)
     else begin
@@ -1197,36 +1204,39 @@ begin
 end;
 
 procedure UTakeSnapshot(M: string);
-// save a snapshot of the game
-// a snapshot is a copy of the global status of the game saved to a file
-// with name 'trdump_YYYYMMDD_HHMMSS.trd'
-// message M is included in the snapshot
+var
+  DumpDirectory, FileName, BaseName: string;
+  Suffix: Integer;
 begin
-  if arPlayer[iTurn].USnapShotEnabled then begin
-    if bTRCompRunning then begin
-      sTRCompRuntimeLog := sTRCompRuntimeLog +
-        'Snapshot requested: ' + M + LineEnding;
-      Exit;
-    end;
-    // create dump folder, if not existing
-    if not SysUtils.DirectoryExists(sG_AppPath + PathDelim + 'Dump') then begin
-      if not CreateDir(sG_AppPath + PathDelim+'Dump') then
-        raise Exception.Create('Cannot create ' + sG_AppPath + PathDelim + 'Dump');
-    end;
-    if bG_TRSim then begin
-      SaveGame(sG_AppPath + 'Dump' + PathDelim + 'trdump_' + FormatDateTime('yyyymmdd_hhmmss',
-          Now) + '_simgame_' + FormatFloat('000', iSimCurr) + '.trd', M);
-    end
-    else begin
-      SaveGame(sG_AppPath + 'Dump' + PathDelim +'trdump_' + FormatDateTime('yyyymmdd_hhmmss',
-          Now) + '.trd', M)
-    end;
+  if not arPlayer[iTurn].USnapShotEnabled then
+    Exit;
+
+  if Trim(sG_AppPath) = '' then
+    raise Exception.Create('Cannot create snapshot without an application path.');
+  DumpDirectory := IncludeTrailingPathDelimiter(sG_AppPath) + 'Dump';
+  if not SysUtils.DirectoryExists(DumpDirectory) and
+     not CreateDir(DumpDirectory) then
+    raise Exception.Create('Cannot create ' + DumpDirectory);
+
+  BaseName := 'trdump_' + FormatDateTime('yyyymmdd_hhmmss', Now);
+  if bG_TRSim then
+    BaseName := BaseName + '_simgame_' + FormatFloat('000', iSimCurr);
+  FileName := IncludeTrailingPathDelimiter(DumpDirectory) + BaseName + '.trd';
+  Suffix := 1;
+  while FileExists(FileName) do begin
+    FileName := IncludeTrailingPathDelimiter(DumpDirectory) + BaseName + '_' +
+      FormatFloat('000', Suffix) + '.trd';
+    Inc(Suffix);
   end;
+  SaveGame(FileName, M);
+  if bTRCompRunning then
+    sTRCompRuntimeLog := sTRCompRuntimeLog +
+      'Snapshot saved: ' + FileName + LineEnding;
 end;
 
 function UDialogO(M, B: string): integer;
 // display a modal window with message M and B buttons
-// B is a comma-separated string (like 'Continue;Dump;Stop') max 5 buttons
+// B is a semicolon-separated string (like 'Continue;Dump;Stop'), max 5 buttons
 // returns a number corresponding to the button pressed by
 // the user, 0 if the user closed the window
 begin
@@ -1234,6 +1244,11 @@ begin
   if arPlayer[iTurn].UDialogEnabled and bTRCompRunning then begin
     sTRCompRuntimeLog := sTRCompRuntimeLog +
       'Dialog requested: ' + M + ' [' + B + ']' + LineEnding;
+    if Assigned(TRCompDialogHandler) then
+      result := TRCompDialogHandler(M, B)
+    else
+      sTRCompRuntimeLog := sTRCompRuntimeLog +
+        'Dialog not displayed; returning 0 in non-interactive mode.' + LineEnding;
     Exit;
   end;
   if arPlayer[iTurn].UDialogEnabled and not bTRSimCLI then begin

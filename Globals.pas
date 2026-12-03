@@ -4,7 +4,8 @@ unit Globals;
 
 interface
 
-uses LCLIntf, LCLType, LMessages, Graphics, Classes, uPSRuntime, uPSPreProcessor;
+uses LCLIntf, LCLType, LMessages, Graphics, Classes, uPSRuntime,
+  uPSDebugger, uPSPreProcessor, ActionHistory;
 
 const
   VERSION = '2.1.2'; // TurboRisk
@@ -29,6 +30,8 @@ type
   THumanPhase = (hpPlacement, hpAttack);
   TCard = (caInf, caArt, caCav, caJok);
   TCardsSet = (csInf, csArt, csCav, csDif);
+  TCardSetValues = array [TCardsSet] of Integer;
+  TProgressiveTradeValues = array [1 .. 8] of Integer;
   TCardsHandling = (chManual, chSmart, chAuto);
   TContId = (coNA, coSA, coEU, coAF, coAS, coAU);
   TCardValueType = (cvConstant, cvProgressive);
@@ -62,6 +65,7 @@ type
 
   TCardCounts = array [TCard] of Integer;
   TPlayerBuffer = array [1 .. MAXBUFFER] of Double;
+  TPlayerBuffers = array [1 .. MAXPLAYERS] of TPlayerBuffer;
 
   TCPUusage = record // Information about CPU usage by TRPs (for TRSim)
     iTime: int64; // length of calls (in high resolution timer ticks)
@@ -94,6 +98,8 @@ type
     Rank: integer; // Rank at the end of the game
     // Runtime variables
     Buffer: TPlayerBuffer; // Buffer reserved to the TRPs for their 'static' values
+    TRCompHasSnapshotTradeValue: Boolean;
+    TRCompSnapshotTradeValue: Integer;
     USnapShotEnabled, // flag to enable USnapShot
     ULogEnabled, // flag to enable ULog
     UMessageEnabled, // flag to enable UMessage
@@ -108,19 +114,43 @@ type
   TTurnList = array [0 .. MAXPLAYERS] of Integer;
 
   TTRCompContext = record
+    MapFile: string;
     CurrentPlayer: Integer;
     Conquest: Boolean;
     CardTradeByCombination: Boolean;
+    HasCustomCardTradeSchedule: Boolean;
+    CardSetValues: TCardSetValues;
+    ProgressiveTradeValues: TProgressiveTradeValues;
+    ProgressiveTradeIncrement: Integer;
     TerritoryOwner: array [1 .. MAXTERRITORIES] of Integer;
     TerritoryArmies: array [1 .. MAXTERRITORIES] of Integer;
     PlayerActive: array [1 .. MAXPLAYERS] of Boolean;
+    PlayerComputer: array [1 .. MAXPLAYERS] of Boolean;
+    PlayerColor: array [1 .. MAXPLAYERS] of TColor;
+    PlayerKeepLog: array [1 .. MAXPLAYERS] of Boolean;
+    PlayerCardsHandling: array [1 .. MAXPLAYERS] of TCardsHandling;
     PlayerName: array [1 .. MAXPLAYERS] of string;
     PlayerProgram: array [1 .. MAXPLAYERS] of string;
     PlayerCards: array [1 .. MAXPLAYERS] of TCardCounts;
     PlayerNewArmies: array [1 .. MAXPLAYERS] of Integer;
+    PlayerCardTrades: array [1 .. MAXPLAYERS] of Integer;
+    PlayerHasSnapshotTradeValue: array [1 .. MAXPLAYERS] of Boolean;
+    PlayerSnapshotTradeValue: array [1 .. MAXPLAYERS] of Integer;
+    PlayerSnapshotEnabled, PlayerLogEnabled, PlayerMessageEnabled,
+      PlayerDialogEnabled: array [1 .. MAXPLAYERS] of Boolean;
     Buffers: TPlayerBuffer;
+    UsePerPlayerBuffers, PlayerBuffersInitialized: Boolean;
+    PlayerBuffers: TPlayerBuffers;
+    ActionEvents: TActionEvents;
+    ActionHistoryGameID: string;
+    ActionHistoryFromStart: Boolean;
     Message: string;
   end;
+
+  TTRCompDebugSourceLineEvent = procedure(Sender: TPSDebugExec;
+    const FileName: string; Position, Row, Col: Cardinal) of object;
+  TTRCompDebugIdleEvent = procedure(Sender: TPSDebugExec) of object;
+  TTRCompDialogEvent = function(const Msg, Buttons: string): Integer of object;
 
   TPlayersSet = record // Information about a set of players
     Name: string; // Name
@@ -141,6 +171,7 @@ var
   bG_TRSim, // true if the main program is TRSim
   bTRSimCLI, // true when TRSim is running without the GUI
   bTRCompRunning: boolean; // true while TRComp executes a test routine
+  TRCompDialogHandler: TTRCompDialogEvent;
   sTRCompRuntimeLog: string;
   sG_AppName, // application name
   sG_AppVers, // version
@@ -184,8 +215,8 @@ var
   RInitialArmies: array [2 .. MAXPLAYERS] of integer;
   // Number of initial armies to place
   RCardsValueType: TCardValueType; // Card trade value scheme
-  RSetValue: array [TCardsSet] of integer; // Value of the cards sets for the constant value scheme
-  RTradeValue: array [1 .. 8] of integer; // Value of the cards sets for the progressive value scheme
+  RSetValue: TCardSetValues; // Value of the cards sets for the constant value scheme
+  RTradeValue: TProgressiveTradeValues; // Value of the cards sets for the progressive value scheme
   RValueInc: integer; // Value increment for the progressive value scheme after 8th trade
   RMaxHeldCards: integer; // Max number of cards a player can hold without trading
   RFinalMove: boolean; // Flag, true if troops move is allowed only at the end of a turn
@@ -234,11 +265,22 @@ var
 procedure Setup;
 
 function ResolveSimPath(const sFileName: string): string;
+type
+  TTRCompCompilerMode = (tcmGame, tcmHistorical);
+
 function ValidateTRPSource(const sName, sSource: string;
-  out sDiagnostics: string): Boolean;
+  out sDiagnostics: string; CompilerMode: TTRCompCompilerMode = tcmGame): Boolean;
+procedure GetTRCompApiSignatures(Signatures: TStrings);
+function TRCompValueToStr(const Value: Variant): string;
 function RunTRPRoutine(const sName, sSource, sRoutine: string;
   var Context: TTRCompContext; var aParams: array of Variant;
-  out sReturnValue, sDiagnostics: string): Boolean;
+  out sReturnValue, sDiagnostics: string;
+  OnDebugSourceLine: TTRCompDebugSourceLineEvent = nil;
+  OnDebugIdle: TTRCompDebugIdleEvent = nil;
+  CompilerMode: TTRCompCompilerMode = tcmGame;
+  OnDialog: TTRCompDialogEvent = nil;
+  RunMainOnly: Boolean = False;
+  InitializeMain: Boolean = True): Boolean;
 
 // Application Cleanup
 procedure Cleanup;
@@ -294,9 +336,63 @@ procedure SetHooverTerritory(iT: integer);
 
 implementation
 
-uses Forms, SysUtils, IniFiles, Dialogs, Math, DateUtils,
-  Variants, uPSCompiler, ActionHistory, fpjson, AustralianVulnerability,
-  Main, Territ, Computer, Stats, Human, Cards, Log, ExpSubr, History, SimRun;
+// SysUtils follows uPSUtils to retain the application's number formatting.
+uses uPSUtils, Forms, SysUtils, IniFiles, Dialogs, Math, DateUtils,
+  Variants, uPSCompiler, fpjson, AustralianVulnerability,
+  Main, Territ, Computer, Stats, Human, Cards, Log, ExpSubr, History, SimRun,
+  TRCompRandom;
+
+const
+  TRCompMaxInstructions = 10000000;
+
+type
+  TTRCompDebugExec = class(TPSDebugExec)
+  private
+    fStoppedByDebugger: Boolean;
+  public
+    procedure Stop; override;
+    property StoppedByDebugger: Boolean read fStoppedByDebugger;
+  end;
+
+var
+  TRCompInstructionCount: Int64;
+  TRCompDebugSourceLineHandler: TTRCompDebugSourceLineEvent;
+  TRCompDebugIdleHandler: TTRCompDebugIdleEvent;
+  TRCompActionEvents: TActionEvents;
+  TRCompActionHistoryGameID: string;
+  TRCompActionHistoryFromStart: Boolean;
+
+threadvar
+  TRCompApiSignatureTarget: TStrings;
+
+procedure TTRCompDebugExec.Stop;
+begin
+  fStoppedByDebugger := True;
+  inherited Stop;
+end;
+
+procedure TRCompDebugSourceLine(Sender: TPSDebugExec; const FileName: string;
+  Position, Row, Col: Cardinal);
+begin
+  if Assigned(TRCompDebugSourceLineHandler) then
+    TRCompDebugSourceLineHandler(Sender, FileName, Position, Row, Col);
+end;
+
+procedure TRCompDebugIdle(Sender: TPSDebugExec);
+begin
+  if Assigned(TRCompDebugIdleHandler) then
+    TRCompDebugIdleHandler(Sender)
+  else
+    Sender.Run;
+end;
+
+procedure CountTRCompInstruction(Sender: TPSExec);
+begin
+  Inc(TRCompInstructionCount);
+  if TRCompInstructionCount > TRCompMaxInstructions then
+    raise Exception.Create(
+      'TRComp instruction limit of 10000000 instructions exceeded.');
+end;
 
 procedure RecordGameAction(Kind, Player, Opponent, FromT, ToT, Armies: Integer;
   FromBefore: Integer; ToBefore: Integer; AttackerLoss: Integer;
@@ -355,15 +451,25 @@ end;
 
 function HCount: Integer;
 begin
-  if bTRCompRunning then Result := 0
+  if bTRCompRunning then Result := Length(TRCompActionEvents)
   else Result := ActionCount;
 end;
 
 function HGet(Index, Field: Integer): Integer;
 begin
   Result := 0;
-  if bTRCompRunning then
-    ScriptExec.CMD_Err2(erCustomError, 'TRComp test contexts have no action history')
+  if bTRCompRunning then begin
+    if Length(TRCompActionEvents) = 0 then
+      ScriptExec.CMD_Err2(erCustomError, 'TRComp test contexts have no action history')
+    else if (Index < 1) or (Index > Length(TRCompActionEvents)) then
+      ScriptExec.CMD_Err2(erCustomError,
+        Format('Action index %d is outside 1..%d', [Index, Length(TRCompActionEvents)]))
+    else if (Field < 1) or (Field > ACTION_FIELD_COUNT) then
+      ScriptExec.CMD_Err2(erCustomError,
+        Format('Action field %d is outside 1..%d', [Field, ACTION_FIELD_COUNT]))
+    else
+      Result := TRCompActionEvents[Index - 1][Field];
+  end
   else if (Index < 1) or (Index > ActionCount) then
     ScriptExec.CMD_Err2(erCustomError,
       Format('Action index %d is outside 1..%d', [Index, ActionCount]))
@@ -379,6 +485,16 @@ begin
   // API callbacks signal custom errors without unwinding the native call trampoline.
   if ScriptExec.ExceptionCode = erCustomError then
     ScriptExec.RaiseCurrentException;
+end;
+
+procedure TRCompTakeSnapshot(M: string);
+begin
+  try
+    UTakeSnapshot(M);
+  except
+    on E: Exception do
+      ScriptExec.CMD_Err2(erCustomError, E.Message);
+  end;
 end;
 
 function ScriptA09Vulnerability(var ArmyMap: TA09ArmyMap;
@@ -422,11 +538,17 @@ type
     GameState: TGameState;
     HumanPhase: THumanPhase;
     CardValueType: TCardValueType;
+    SetValues: TCardSetValues;
+    ProgressiveTradeValues: TProgressiveTradeValues;
+    ProgressiveTradeIncrement: Integer;
     HumanTurn, EliminatedPlayer, StopASAP, CloseASAP, TRCompRunning: Boolean;
     FromTerritory, ToTerritory, HooverTerritory: Integer;
     AssignmentFound, PlacementFound, AttackFound, OccupationFound,
       FortificationFound: Boolean;
     RuntimeLog: string;
+    ActionEvents: TActionEvents;
+    ActionHistoryGameID: string;
+    ActionHistoryFromStart: Boolean;
     ScriptExec: TPSExec;
     RandomState: TURandomState;
   end;
@@ -455,6 +577,9 @@ begin
   State.GameState := GameState;
   State.HumanPhase := HumanPhase;
   State.CardValueType := RCardsValueType;
+  State.SetValues := RSetValue;
+  State.ProgressiveTradeValues := RTradeValue;
+  State.ProgressiveTradeIncrement := RValueInc;
   State.HumanTurn := bHumanTurn;
   State.EliminatedPlayer := bEliminatedPlayer;
   State.StopASAP := bStopASAP;
@@ -469,6 +594,9 @@ begin
   State.OccupationFound := bOccupationFound;
   State.FortificationFound := bFortificationFound;
   State.RuntimeLog := sTRCompRuntimeLog;
+  State.ActionEvents := TRCompActionEvents;
+  State.ActionHistoryGameID := TRCompActionHistoryGameID;
+  State.ActionHistoryFromStart := TRCompActionHistoryFromStart;
   State.ScriptExec := ScriptExec;
   State.RandomState := CaptureURandomState;
 end;
@@ -488,6 +616,9 @@ begin
   GameState := State.GameState;
   HumanPhase := State.HumanPhase;
   RCardsValueType := State.CardValueType;
+  RSetValue := State.SetValues;
+  RTradeValue := State.ProgressiveTradeValues;
+  RValueInc := State.ProgressiveTradeIncrement;
   bHumanTurn := State.HumanTurn;
   bEliminatedPlayer := State.EliminatedPlayer;
   bStopASAP := State.StopASAP;
@@ -502,6 +633,9 @@ begin
   bOccupationFound := State.OccupationFound;
   bFortificationFound := State.FortificationFound;
   sTRCompRuntimeLog := State.RuntimeLog;
+  TRCompActionEvents := State.ActionEvents;
+  TRCompActionHistoryGameID := State.ActionHistoryGameID;
+  TRCompActionHistoryFromStart := State.ActionHistoryFromStart;
   ScriptExec := State.ScriptExec;
   RestoreURandomState(State.RandomState);
 end;
@@ -514,7 +648,10 @@ function ScriptOnUses(Sender: TPSPascalCompiler;
   This will call this function 3 times. First with 'SYSTEM' then 'II1' and then 'II2'.
 }
 var
-  I: Integer;
+  I, J: Integer;
+  Registered: TPSRegProc;
+  Parameter: TPSParameterDecl;
+  Signature, TypeName: string;
 begin
   if Name = 'SYSTEM' then begin
     Sender.AddTypeS('TA09ArmyMap', 'array of integer');
@@ -532,8 +669,6 @@ begin
     for I := 1 to ACTION_KIND_COUNT do
       Sender.AddConstantN(ActionKindConstants[I], 'Integer').Value.ts32 := I;
     // register external functions
-    Sender.AddDelphiFunction('function TName(T: integer): string');
-    Sender.AddDelphiFunction('function TOwner(T: integer): integer');
     Sender.AddDelphiFunction('function TName(T: integer): string');
     Sender.AddDelphiFunction('function TOwner(T: integer): integer');
     Sender.AddDelphiFunction('function TArmies(T: integer): integer');
@@ -600,6 +735,49 @@ begin
     Sender.AddDelphiFunction('procedure UDialogOn');
     Sender.AddDelphiFunction('procedure USnapShotOff');
     Sender.AddDelphiFunction('procedure USnapShotOn');
+    if TRCompApiSignatureTarget <> nil then begin
+      for I := 0 to Sender.GetRegProcCount - 1 do begin
+        Registered := Sender.GetRegProc(I);
+        if (Registered = nil) or (Registered.Decl = nil) then
+          Continue;
+        Signature := Registered.OrgName;
+        if Registered.Decl.ParamCount > 0 then begin
+          Signature := Signature + '(';
+          for J := 0 to Registered.Decl.ParamCount - 1 do begin
+            if J > 0 then
+              Signature := Signature + '; ';
+            Parameter := Registered.Decl.Params[J];
+            if Parameter = nil then
+            begin
+              Signature := Signature + 'Param' + IntToStr(J + 1) +
+                ': Variant';
+              Continue;
+            end;
+            case Parameter.Mode of
+              pmOut: Signature := Signature + 'out ';
+              pmInOut: Signature := Signature + 'var ';
+            end;
+            if Parameter.aType <> nil then begin
+              TypeName := Parameter.aType.OriginalName;
+              if TypeName = '' then
+                TypeName := Parameter.aType.Name;
+            end
+            else
+              TypeName := 'Variant';
+            Signature := Signature + Parameter.OrgName + ': ' + TypeName;
+          end;
+          Signature := Signature + ')';
+        end;
+        if Registered.Decl.Result <> nil then begin
+          TypeName := Registered.Decl.Result.OriginalName;
+          if TypeName = '' then
+            TypeName := Registered.Decl.Result.Name;
+          Signature := Signature + ': ' + TypeName;
+        end;
+        TRCompApiSignatureTarget.Values[UpperCase(Registered.OrgName)] :=
+          Signature;
+      end;
+    end;
     Result := True;
   end
   else
@@ -1055,12 +1233,47 @@ begin
     end;
 end;
 
+procedure GetTRCompApiSignatures(Signatures: TStrings);
+var
+  Compiler: TPSPascalCompiler;
+  PreviousTarget: TStrings;
+  i: Integer;
+  Diagnostics: string;
+begin
+  if Signatures = nil then
+    raise EArgumentNilException.Create('Signatures cannot be nil.');
+  Signatures.Clear;
+  Diagnostics := '';
+  Compiler := TPSPascalCompiler.Create;
+  PreviousTarget := TRCompApiSignatureTarget;
+  TRCompApiSignatureTarget := Signatures;
+  try
+    Compiler.OnUses := ScriptOnUses;
+    if not Compiler.Compile('uses System; begin end.') then begin
+      for i := 0 to Compiler.MsgCount - 1 do
+        Diagnostics := Diagnostics + Compiler.Msg[i].MessageToString +
+          LineEnding;
+      raise Exception.Create('Could not read the registered TRComp API signatures.' +
+        LineEnding + Diagnostics);
+    end;
+  finally
+    TRCompApiSignatureTarget := PreviousTarget;
+    Compiler.Free;
+  end;
+end;
+
 // Create and prepare an instance of the script executer
-procedure ScriptSetup;
+procedure ScriptSetup(bEnableDebug: Boolean = False;
+  bForTRComp: Boolean = False; RandomProvider: TTRCompRandom = nil);
 begin
 
   // Create an instance of the script executer
-  ScriptExec := TPSExec.Create;
+  if bEnableDebug and bForTRComp then
+    ScriptExec := TTRCompDebugExec.Create
+  else if bEnableDebug then
+    ScriptExec := TPSDebugExec.Create
+  else
+    ScriptExec := TPSExec.Create;
 
   // Register the external functions to the executer
   ScriptExec.RegisterDelphiFunction(@HCount, 'HCOUNT', cdRegister);
@@ -1132,9 +1345,17 @@ begin
   ScriptExec.RegisterDelphiFunction(@ULog, 'ULOG', cdRegister);
   ScriptExec.RegisterDelphiFunction(@UBufferSet, 'UBUFFERSET', cdRegister);
   ScriptExec.RegisterDelphiFunction(@UBufferGet, 'UBUFFERGET', cdRegister);
-  ScriptExec.RegisterDelphiFunction(@URandom, 'URANDOM', cdRegister);
-  ScriptExec.RegisterDelphiFunction(@UTakeSnapshot, 'UTAKESNAPSHOT',
-    cdRegister);
+  if RandomProvider <> nil then
+    ScriptExec.RegisterDelphiMethod(RandomProvider, @TTRCompRandom.Next,
+      'URANDOM', cdRegister)
+  else
+    ScriptExec.RegisterDelphiFunction(@URandom, 'URANDOM', cdRegister);
+  if bForTRComp then
+    ScriptExec.RegisterDelphiFunction(@TRCompTakeSnapshot, 'UTAKESNAPSHOT',
+      cdRegister)
+  else
+    ScriptExec.RegisterDelphiFunction(@UTakeSnapshot, 'UTAKESNAPSHOT',
+      cdRegister);
   ScriptExec.RegisterDelphiFunction(@UDialogO, 'UDIALOG', cdRegister);
   ScriptExec.RegisterDelphiFunction(@UAbortGame, 'UABORTGAME', cdRegister);
   ScriptExec.RegisterDelphiFunction(@ULogOff, 'ULOGOFF', cdRegister);
@@ -1199,8 +1420,19 @@ begin
   end;
 end;
 
+function PrepareTRCompSource(const sName, sSource: string;
+  CompilerMode: TTRCompCompilerMode; var Preprocessor: TPSPreProcessor): AnsiString;
+begin
+  if CompilerMode = tcmHistorical then
+    Exit(sSource);
+  Preprocessor := TPSPreProcessor.Create;
+  Preprocessor.MainFileName := sName;
+  Preprocessor.MainFile := sSource;
+  Preprocessor.PreProcess(sName, Result);
+end;
+
 function ValidateTRPSource(const sName, sSource: string;
-  out sDiagnostics: string): Boolean;
+  out sDiagnostics: string; CompilerMode: TTRCompCompilerMode): Boolean;
 var
   Compiler: TPSPascalCompiler;
   Preprocessor: TPSPreProcessor;
@@ -1226,14 +1458,12 @@ begin
   Preprocessor := nil;
   try
     Compiler := TPSPascalCompiler.Create;
-    Preprocessor := TPSPreProcessor.Create;
     Compiler.OnUses := ScriptOnUses;
     Compiler.OnExportCheck := ScriptOnExportCheck;
-    Preprocessor.MainFileName := sName;
-    Preprocessor.MainFile := sSource;
-    Preprocessor.PreProcess(sName, sPreprocessed);
+    sPreprocessed := PrepareTRCompSource(sName, sSource, CompilerMode, Preprocessor);
     Result := Compiler.Compile(sPreprocessed);
-    Preprocessor.AdjustMessages(Compiler);
+    if Preprocessor <> nil then
+      Preprocessor.AdjustMessages(Compiler);
 
     for iErr := 0 to Compiler.MsgCount - 1 do
       sDiagnostics := sDiagnostics +
@@ -1241,16 +1471,17 @@ begin
 
     if Result then begin
       if not bAssignmentFound then
-        sDiagnostics := sDiagnostics + 'ASSIGNMENT procedure not found' + LineEnding
-      else if not bPlacementFound then
-        sDiagnostics := sDiagnostics + 'PLACEMENT procedure not found' + LineEnding
-      else if not bAttackFound then
-        sDiagnostics := sDiagnostics + 'ATTACK procedure not found' + LineEnding
-      else if not bOccupationFound then
-        sDiagnostics := sDiagnostics + 'OCCUPATION procedure not found' + LineEnding
-      else if not bFortificationFound then
-        sDiagnostics := sDiagnostics + 'FORTIFICATION procedure not found' + LineEnding
-      else
+        sDiagnostics := sDiagnostics + 'ASSIGNMENT procedure not found' + LineEnding;
+      if not bPlacementFound then
+        sDiagnostics := sDiagnostics + 'PLACEMENT procedure not found' + LineEnding;
+      if not bAttackFound then
+        sDiagnostics := sDiagnostics + 'ATTACK procedure not found' + LineEnding;
+      if not bOccupationFound then
+        sDiagnostics := sDiagnostics + 'OCCUPATION procedure not found' + LineEnding;
+      if not bFortificationFound then
+        sDiagnostics := sDiagnostics + 'FORTIFICATION procedure not found' + LineEnding;
+      if bAssignmentFound and bPlacementFound and bAttackFound and
+        bOccupationFound and bFortificationFound then
         Exit(True);
       Result := False;
     end;
@@ -1270,37 +1501,92 @@ begin
   end;
 end;
 
+function TRCompValueToStr(const Value: Variant): string;
+begin
+  if VarType(Value) = varCurrency then
+    Result := CurrToStr(Value)
+  else
+    Result := VarToStr(Value);
+end;
+
 function RunTRPRoutine(const sName, sSource, sRoutine: string;
   var Context: TTRCompContext; var aParams: array of Variant;
-  out sReturnValue, sDiagnostics: string): Boolean;
+  out sReturnValue, sDiagnostics: string;
+  OnDebugSourceLine: TTRCompDebugSourceLineEvent;
+  OnDebugIdle: TTRCompDebugIdleEvent;
+  CompilerMode: TTRCompCompilerMode;
+  OnDialog: TTRCompDialogEvent;
+  RunMainOnly: Boolean;
+  InitializeMain: Boolean): Boolean;
 var
   Compiler: TPSPascalCompiler;
   Preprocessor: TPSPreProcessor;
-  sPreprocessed, Code: ansistring;
-  iP, iTerritory, iOwner: Integer;
+  sPreprocessed, Code, DebugData: ansistring;
+  ParameterTypes, ParameterType: ansistring;
+  iP, iTerritory, iOwner, iBuffer, iSchedule: Integer;
   iProc: Cardinal;
   tContinent: TContId;
-  bContinentSet: Boolean;
+  tCardSet: TCardsSet;
+  bContinentSet, bDebugEnabled: Boolean;
   SavedState: TTRCompRuntimeState;
   vReturn: Variant;
+  RunParams: array of Variant;
+  dInputBuffer: Double;
+  DebugExec: TTRCompDebugExec;
+  SavedDebugSourceLineHandler: TTRCompDebugSourceLineEvent;
+  SavedDebugIdleHandler: TTRCompDebugIdleEvent;
+  SavedDialogHandler: TTRCompDialogEvent;
+  RandomProvider: TTRCompRandom;
 begin
   Result := False;
   sReturnValue := '';
   sDiagnostics := '';
+  if Assigned(OnDebugSourceLine) <> Assigned(OnDebugIdle) then begin
+    sDiagnostics := 'Both debugger callbacks must be provided together.';
+    Exit;
+  end;
+  bDebugEnabled := Assigned(OnDebugSourceLine);
   if (Context.CurrentPlayer < 1) or (Context.CurrentPlayer > MAXPLAYERS) or
      not Context.PlayerActive[Context.CurrentPlayer] then begin
     sDiagnostics := 'The current player must be active.';
     Exit;
   end;
+  if Context.UsePerPlayerBuffers and not Context.PlayerBuffersInitialized then begin
+    sDiagnostics := 'Per-player buffer inputs have not been initialized.';
+    Exit;
+  end;
+  if Context.HasCustomCardTradeSchedule then begin
+    for tCardSet := Low(TCardsSet) to High(TCardsSet) do
+      if Context.CardSetValues[tCardSet] < 0 then begin
+        sDiagnostics := 'Card-set trade values must be nonnegative.';
+        Exit;
+      end;
+    for iSchedule := Low(Context.ProgressiveTradeValues) to
+      High(Context.ProgressiveTradeValues) do
+      if Context.ProgressiveTradeValues[iSchedule] < 0 then begin
+        sDiagnostics := 'Progressive trade values must be nonnegative.';
+        Exit;
+      end;
+    if Context.ProgressiveTradeIncrement < 0 then begin
+      sDiagnostics := 'Progressive trade increment must be nonnegative.';
+      Exit;
+    end;
+  end;
 
   CaptureTRCompRuntimeState(SavedState);
   sTRCompRuntimeLog := '';
+  SavedDebugSourceLineHandler := TRCompDebugSourceLineHandler;
+  SavedDebugIdleHandler := TRCompDebugIdleHandler;
+  SavedDialogHandler := TRCompDialogHandler;
+  TRCompDebugSourceLineHandler := OnDebugSourceLine;
+  TRCompDebugIdleHandler := OnDebugIdle;
+  TRCompDialogHandler := OnDialog;
   Compiler := nil;
   Preprocessor := nil;
+  RandomProvider := nil;
   try
     try
       Compiler := TPSPascalCompiler.Create;
-      Preprocessor := TPSPreProcessor.Create;
       bAssignmentFound := False;
       bPlacementFound := False;
       bAttackFound := False;
@@ -1308,11 +1594,10 @@ begin
       bFortificationFound := False;
       Compiler.OnUses := ScriptOnUses;
       Compiler.OnExportCheck := ScriptOnExportCheck;
-      Preprocessor.MainFileName := sName;
-      Preprocessor.MainFile := sSource;
-      Preprocessor.PreProcess(sName, sPreprocessed);
+      sPreprocessed := PrepareTRCompSource(sName, sSource, CompilerMode, Preprocessor);
       if not Compiler.Compile(sPreprocessed) then begin
-        Preprocessor.AdjustMessages(Compiler);
+        if Preprocessor <> nil then
+          Preprocessor.AdjustMessages(Compiler);
         for iP := 0 to Compiler.MsgCount - 1 do
           sDiagnostics := sDiagnostics +
             Compiler.Msg[iP].MessageToString + LineEnding;
@@ -1320,20 +1605,38 @@ begin
           sDiagnostics := 'Compilation failed without compiler diagnostics.';
         Exit;
       end;
-      Preprocessor.AdjustMessages(Compiler);
+      if Preprocessor <> nil then
+        Preprocessor.AdjustMessages(Compiler);
       for iP := 0 to Compiler.MsgCount - 1 do
         sDiagnostics := sDiagnostics +
           Compiler.Msg[iP].MessageToString + LineEnding;
+      if bDebugEnabled and not Compiler.GetDebugOutput(DebugData) then
+        raise Exception.Create('PascalScript did not produce debug metadata.');
       Compiler.GetOutput(Code);
 
       ScriptExec := nil;
-      ScriptSetup;
+      if SavedState.RandomState.Initialized then
+        RandomProvider := TTRCompRandom.Create(
+          Cardinal(SavedState.RandomState.RandSeed))
+      else
+        RandomProvider := TTRCompRandom.Create(
+          Cardinal(GetTickCount64 and High(Cardinal)));
+      ScriptSetup(bDebugEnabled, True, RandomProvider);
       if ScriptExec = nil then
         raise Exception.Create('Could not initialize the PascalScript runtime.');
       if not ScriptExec.LoadData(Code) then begin
         sDiagnostics := sDiagnostics + 'Script loading failed.';
         Exit;
       end;
+      if bDebugEnabled then begin
+        DebugExec := TTRCompDebugExec(ScriptExec);
+        DebugExec.LoadDebugData(DebugData);
+        DebugExec.DebugEnabled := True;
+        DebugExec.OnSourceLine := TRCompDebugSourceLine;
+        DebugExec.OnIdleCall := TRCompDebugIdle;
+      end;
+      TRCompInstructionCount := 0;
+      ScriptExec.OnRunLine := CountTRCompInstruction;
 
       SetupTerritories;
       for iTerritory := 1 to MAXTERRITORIES do begin
@@ -1342,22 +1645,34 @@ begin
       end;
       for iP := 1 to MAXPLAYERS do begin
         arPlayer[iP].Active := Context.PlayerActive[iP];
-        arPlayer[iP].Computer := True;
+        arPlayer[iP].Computer := Context.PlayerComputer[iP];
+        arPlayer[iP].Color := Context.PlayerColor[iP];
+        arPlayer[iP].KeepLog := Context.PlayerKeepLog[iP];
+        arPlayer[iP].CardsHandling := Context.PlayerCardsHandling[iP];
         arPlayer[iP].Name := Context.PlayerName[iP];
         arPlayer[iP].PrgFile := Context.PlayerProgram[iP];
         arPlayer[iP].NewArmy := Context.PlayerNewArmies[iP];
+        arPlayer[iP].NScambi := Context.PlayerCardTrades[iP];
+        arPlayer[iP].TRCompHasSnapshotTradeValue :=
+          Context.PlayerHasSnapshotTradeValue[iP];
+        arPlayer[iP].TRCompSnapshotTradeValue :=
+          Context.PlayerSnapshotTradeValue[iP];
         arPlayer[iP].Territ := 0;
         arPlayer[iP].Army := 0;
         arPlayer[iP].Cards := Context.PlayerCards[iP];
         arPlayer[iP].FlConq := Context.Conquest;
         arPlayer[iP].FlMove := False;
-        arPlayer[iP].USnapShotEnabled := False;
-        arPlayer[iP].ULogEnabled := False;
-        arPlayer[iP].UMessageEnabled := False;
-        arPlayer[iP].UDialogEnabled := False;
-        arPlayer[iP].Buffer := Context.Buffers;
+        arPlayer[iP].USnapShotEnabled := Context.PlayerSnapshotEnabled[iP];
+        arPlayer[iP].ULogEnabled := Context.PlayerLogEnabled[iP];
+        arPlayer[iP].UMessageEnabled := Context.PlayerMessageEnabled[iP];
+        arPlayer[iP].UDialogEnabled := Context.PlayerDialogEnabled[iP];
+        if Context.UsePerPlayerBuffers then
+          arPlayer[iP].Buffer := Context.PlayerBuffers[iP]
+        else
+          arPlayer[iP].Buffer := Context.Buffers;
       end;
       iNPlayers := 0;
+      GameState := gsPlaying;
       for iTerritory := 1 to MAXTERRITORIES do begin
         iOwner := arTerritory[iTerritory].Owner;
         if (iOwner < 0) or (iOwner > MAXPLAYERS) then
@@ -1366,7 +1681,9 @@ begin
         if iOwner > 0 then begin
           Inc(arPlayer[iOwner].Territ);
           Inc(arPlayer[iOwner].Army, arTerritory[iTerritory].Army);
-        end;
+        end
+        else
+          GameState := gsAssigning;
       end;
       for iP := 1 to MAXPLAYERS do
         if arPlayer[iP].Active then
@@ -1390,7 +1707,11 @@ begin
           arContinent[tContinent].Owner := iOwner;
       end;
       iTurn := Context.CurrentPlayer;
-      GameState := gsPlaying;
+      if Context.HasCustomCardTradeSchedule then begin
+        RSetValue := Context.CardSetValues;
+        RTradeValue := Context.ProgressiveTradeValues;
+        RValueInc := Context.ProgressiveTradeIncrement;
+      end;
       if Context.CardTradeByCombination then
         RCardsValueType := cvConstant
       else
@@ -1398,25 +1719,66 @@ begin
       bHumanTurn := False;
       bEliminatedPlayer := False;
       bStopASAP := False;
+      TRCompActionEvents := Context.ActionEvents;
+      TRCompActionHistoryGameID := Context.ActionHistoryGameID;
+      TRCompActionHistoryFromStart := Context.ActionHistoryFromStart;
       bTRCompRunning := True;
-      ScriptExec.RunScript;
-      ScriptExec.RaiseCurrentException;
-
-      iProc := ScriptExec.GetProc(sRoutine);
-      if iProc >= ScriptExec.GetProcCount then begin
-        sDiagnostics := sDiagnostics + 'Routine not found: ' + sRoutine;
-        Exit;
+      if RunMainOnly or InitializeMain then begin
+        ScriptExec.RunScript;
+        if bDebugEnabled and DebugExec.StoppedByDebugger then begin
+          sDiagnostics := sDiagnostics + 'Execution stopped by debugger.';
+          Exit;
+        end;
+        ScriptExec.RaiseCurrentException;
       end;
-      vReturn := ScriptExec.RunProcPVar(aParams, iProc);
-      if not VarIsNull(vReturn) then
-        sReturnValue := VarToStr(vReturn);
-      Context.Buffers := arPlayer[Context.CurrentPlayer].Buffer;
+
+      if not RunMainOnly then begin
+        iProc := ScriptExec.GetProc(sRoutine);
+        if iProc >= ScriptExec.GetProcCount then begin
+          sDiagnostics := sDiagnostics + 'Routine not found: ' + sRoutine;
+          Exit;
+        end;
+        SetLength(RunParams, Length(aParams));
+        for iP := 0 to High(aParams) do
+          RunParams[iP] := aParams[iP];
+        vReturn := ScriptExec.RunProcPVar(RunParams, iProc);
+        if bDebugEnabled and DebugExec.StoppedByDebugger then begin
+          sDiagnostics := sDiagnostics + 'Execution stopped by debugger.';
+          Exit;
+        end;
+        ParameterTypes :=
+          TPSInternalProcRec(ScriptExec.GetProcNo(iProc)).ExportDecl;
+        GRFW(ParameterTypes);
+        for iP := 0 to High(aParams) do begin
+          ParameterType := GRFW(ParameterTypes);
+          // RunProcPVar also returns local copies of value parameters.
+          if ParameterType[1] = '!' then
+            aParams[iP] := RunParams[iP];
+        end;
+        if not VarIsNull(vReturn) then
+          sReturnValue := TRCompValueToStr(vReturn);
+      end;
+      for iBuffer := 1 to MAXBUFFER do begin
+        if Context.UsePerPlayerBuffers then
+          dInputBuffer := Context.PlayerBuffers[Context.CurrentPlayer, iBuffer]
+        else
+          dInputBuffer := Context.Buffers[iBuffer];
+        if dInputBuffer <> arPlayer[Context.CurrentPlayer].Buffer[iBuffer] then
+          sDiagnostics := sDiagnostics + Format(
+            'Buffer %d: input %s, output %s',
+            [iBuffer, FloatToStr(dInputBuffer),
+             FloatToStr(arPlayer[Context.CurrentPlayer].Buffer[iBuffer])]) +
+            LineEnding;
+      end;
       Result := True;
     except
       on E: Exception do
         sDiagnostics := sDiagnostics + E.ClassName + ': ' + E.Message;
     end;
   finally
+    TRCompDebugSourceLineHandler := SavedDebugSourceLineHandler;
+    TRCompDebugIdleHandler := SavedDebugIdleHandler;
+    TRCompDialogHandler := SavedDialogHandler;
     if sTRCompRuntimeLog <> '' then
       sDiagnostics := sDiagnostics + sTRCompRuntimeLog;
     try
@@ -1429,7 +1791,11 @@ begin
         if Compiler <> nil then
           Compiler.Free;
       finally
-        RestoreTRCompRuntimeState(SavedState);
+        try
+          RandomProvider.Free;
+        finally
+          RestoreTRCompRuntimeState(SavedState);
+        end;
       end;
     end;
   end;
@@ -2270,7 +2636,11 @@ begin
   IniFile := TIniFile.Create(sFileName);
   try
     with IniFile do begin
-      SaveActionHistory(IniFile);
+      if bTRCompRunning then
+        SaveActionEvents(IniFile, TRCompActionEvents, TRCompActionHistoryGameID,
+          TRCompActionHistoryFromStart)
+      else
+        SaveActionHistory(IniFile);
       // Status of the game
       WriteInteger('Status', 'TurnCounter', iTurnCounter);
       WriteInteger('Status', 'Turn', iTurn);

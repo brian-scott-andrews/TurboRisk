@@ -26,12 +26,18 @@ Returns false if C is out of range, otherwise true.
 The "var" variables will contain return information on continent C:
 <ul>
 	<li>
-	P: leader = player who controls greatest number of territories.
+	P: leader = player with the largest score, computed as
+	(number of territories * 1000) + armies on continent C.
 	<li>
 	T: leader's number of territories on continent C.
 	<li>
 	A: leader's armies on continent.
 </ul>
+<p>
+This normally favors territory count and uses armies to break ties, but a
+difference of 1000 armies is worth one territory in the score. Equal scores
+keep the lower player ID. Unassigned territories are excluded; an empty
+continent returns P, T and A as 0.
 
 </body>
 </html>

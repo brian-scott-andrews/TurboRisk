@@ -14,10 +14,55 @@ procedure RenderSVGToBitmap(const FileName: string; Dest: TBitmap;
   TransparentBackground: Boolean = False; TargetWidth: Integer = 0;
   TargetHeight: Integer = 0);
 
+procedure LoadMapArtwork(const MapFileName: string; Dest: TBitmap);
+
 implementation
 
 uses
-  SysUtils, Types, FPVectorial, SVGVectorialReader, FPVectorial2Canvas;
+  SysUtils, Types, IniFiles, FPVectorial, SVGVectorialReader, FPVectorial2Canvas;
+
+procedure LoadMapArtwork(const MapFileName: string; Dest: TBitmap);
+var
+  IniFile: TIniFile;
+  MapPath, BitmapFile, VectorFile, BackgroundFile: string;
+  Background, Overlay: TBitmap;
+begin
+  if not FileExists(MapFileName) then
+    raise EFileNotFoundException.CreateFmt('Map not found: %s', [MapFileName]);
+  MapPath := IncludeTrailingPathDelimiter(ExtractFilePath(MapFileName));
+  IniFile := TIniFile.Create(MapFileName);
+  try
+    VectorFile := IniFile.ReadString('Map', 'VectorFile', '');
+    BackgroundFile := IniFile.ReadString('Map', 'BackgroundFile', '');
+  finally
+    IniFile.Free;
+  end;
+  BitmapFile := ChangeFileExt(MapFileName, '.bmp');
+  if VectorFile = '' then begin
+    Dest.LoadFromFile(BitmapFile);
+    Exit;
+  end;
+  VectorFile := MapPath + ExtractFileName(VectorFile);
+  if BackgroundFile = '' then begin
+    RenderSVGToBitmap(VectorFile, Dest);
+    Exit;
+  end;
+  BitmapFile := MapPath + ExtractFileName(BackgroundFile);
+  Background := TBitmap.Create;
+  Overlay := TBitmap.Create;
+  try
+    if not FileExists(BitmapFile) then
+      raise Exception.CreateFmt('Map background not found: %s', [BitmapFile]);
+    Background.LoadFromFile(BitmapFile);
+    RenderSVGToBitmap(VectorFile, Overlay, True, Background.Width,
+      Background.Height);
+    Dest.Assign(Background);
+    Dest.Canvas.Draw(0, 0, Overlay);
+  finally
+    Overlay.Free;
+    Background.Free;
+  end;
+end;
 
 procedure RenderSVGToBitmap(const FileName: string; Dest: TBitmap;
   TransparentBackground: Boolean; TargetWidth: Integer; TargetHeight: Integer);

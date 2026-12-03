@@ -22,7 +22,9 @@
 
 Returns the number of armies on territory T.
 <p>
-Returns 0 if territory T is unassigned, -1 if T is out of range.
+Returns -1 if T is out of range. The stored army count is returned even if T
+is unassigned; a synthetic TRComp context can give an unassigned territory
+a nonzero army count.
 
 
 </body>
