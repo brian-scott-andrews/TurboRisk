@@ -1,0 +1,582 @@
+{
+  Program: CounterVexer
+  Version: 0.1
+  Author: Brian Andrews, with AI assistance
+  Date: 2026-12-02
+  Purpose: First clean TRP designed to resist Vexer's card-harvest and
+           weak-player elimination strategy while remaining generally playable.
+
+  Design priorities:
+  1. Earn one card when a low-risk conquest is available.
+  2. Avoid becoming the weakest profitable elimination target.
+  3. Preserve a mobile reserve instead of overextending for continents.
+  4. Break an opponent's continent only when the entry cost is modest.
+  5. Switch to direct pressure in a two-player endgame.
+
+  This version deliberately uses only TurboRisk calls demonstrated by Vexer.
+  It is intended as a compileable baseline for TRComp testing, not a finished bot.
+}
+
+const
+  CVLogEnabled = False;
+  BufTurn = 201;
+  BufLastAttackFrom = 202;
+  BufLastAttackTo = 203;
+  BufConqueredThisTurn = 204;
+  BufLastConquered = 205;
+  BufRepeatCount = 206;
+
+var
+  EnemyRank: array of integer;
+  MyArmyRank: array of integer;
+
+function BG(X: integer): integer;
+begin
+  Result := trunc(UBufferGet(X));
+end;
+
+procedure BS(X, Y: integer);
+begin
+  UBufferSet(X, Y);
+end;
+
+procedure Log(S: string);
+begin
+  if CVLogEnabled then ULog(S);
+end;
+
+function MyTerritoryCount: integer;
+begin
+  Result := PTerritoriesCount(PMe);
+end;
+
+function EffectiveStrength(P: integer): integer;
+var
+  CardValue: integer;
+begin
+  CardValue := 0;
+  if PCardCount(P) >= 3 then
+    CardValue := PCardTurnInValue(P);
+  Result := PArmiesCount(P) + PNewArmies(P) + CardValue;
+end;
+
+function MyMobileArmies: integer;
+begin
+  Result := PArmiesCount(PMe) - PTerritoriesCount(PMe) + PNewArmies(PMe);
+end;
+
+procedure SortMyArmies;
+var
+  T, X, Y, Count, Temp: integer;
+begin
+  SetArrayLength(MyArmyRank, 43);
+  for T := 1 to 42 do MyArmyRank[T] := 0;
+  Count := 0;
+  for T := 1 to 42 do begin
+    if TIsMine(T) then begin
+      Count := Count + 1;
+      MyArmyRank[Count] := T;
+    end;
+  end;
+  if Count > 1 then begin
+    for X := 1 to Count - 1 do begin
+      for Y := X + 1 to Count do begin
+        if TArmies(MyArmyRank[Y]) > TArmies(MyArmyRank[X]) then begin
+          Temp := MyArmyRank[X];
+          MyArmyRank[X] := MyArmyRank[Y];
+          MyArmyRank[Y] := Temp;
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure SortEnemies;
+var
+  P, X, Y, Count, Temp: integer;
+begin
+  SetArrayLength(EnemyRank, 11);
+  for P := 1 to 10 do EnemyRank[P] := 0;
+  Count := 0;
+  for P := 1 to 10 do begin
+    if PAlive(P) and (P <> PMe) then begin
+      Count := Count + 1;
+      EnemyRank[Count] := P;
+    end;
+  end;
+  if Count > 1 then begin
+    for X := 1 to Count - 1 do begin
+      for Y := X + 1 to Count do begin
+        if EffectiveStrength(EnemyRank[Y]) > EffectiveStrength(EnemyRank[X]) then begin
+          Temp := EnemyRank[X];
+          EnemyRank[X] := EnemyRank[Y];
+          EnemyRank[Y] := Temp;
+        end;
+      end;
+    end;
+  end;
+end;
+
+function WeakestEnemy: integer;
+var
+  P, Best, BestValue: integer;
+begin
+  Best := 0;
+  BestValue := 999999999;
+  for P := 1 to 10 do begin
+    if PAlive(P) and (P <> PMe) then begin
+      if EffectiveStrength(P) < BestValue then begin
+        BestValue := EffectiveStrength(P);
+        Best := P;
+      end;
+    end;
+  end;
+  Result := Best;
+end;
+
+function StrongestEnemy: integer;
+var
+  P, Best, BestValue: integer;
+begin
+  Best := 0;
+  BestValue := -1;
+  for P := 1 to 10 do begin
+    if PAlive(P) and (P <> PMe) then begin
+      if EffectiveStrength(P) > BestValue then begin
+        BestValue := EffectiveStrength(P);
+        Best := P;
+      end;
+    end;
+  end;
+  Result := Best;
+end;
+
+function WeakestEnemyStrength: integer;
+var
+  P: integer;
+begin
+  P := WeakestEnemy;
+  if P > 0 then Result := EffectiveStrength(P) else Result := 0;
+end;
+
+function SurvivalReserve: integer;
+var
+  W, CardRisk, Base: integer;
+begin
+  W := WeakestEnemy;
+  Base := 8 + (SAlivePlayersCount * 2);
+  CardRisk := 0;
+  if PCardCount(PMe) >= 3 then CardRisk := PCardTurnInValue(PMe);
+
+  { Vexer is attracted to weak players whose cards finance a turn-in. }
+  Result := Base + CardRisk;
+  if W > 0 then begin
+    if EffectiveStrength(PMe) <= EffectiveStrength(W) + 8 then
+      Result := Result + 8;
+  end;
+  if SAlivePlayersCount <= 3 then Result := Result + 8;
+end;
+
+function IsBorderTerritory(T: integer): boolean;
+var
+  B, BT: integer;
+begin
+  Result := False;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then Result := True;
+  end;
+end;
+
+function EnemyFrontCount(T: integer): integer;
+var
+  B, BT: integer;
+begin
+  Result := 0;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then Result := Result + 1;
+  end;
+end;
+
+function WeakestAdjacentEnemy(T: integer; var EnemyT, EnemyA: integer): boolean;
+var
+  B, BT: integer;
+begin
+  EnemyT := 0;
+  EnemyA := 999999999;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then begin
+      if TArmies(BT) < EnemyA then begin
+        EnemyA := TArmies(BT);
+        EnemyT := BT;
+      end;
+    end;
+  end;
+  Result := EnemyT > 0;
+end;
+
+function OwnsContinentEntry(P, C: integer): boolean;
+var
+  B: integer;
+begin
+  Result := False;
+  for B := 1 to CEntriesCount(C) do begin
+    if TOwner(CEntry(C, B)) = P then Result := True;
+  end;
+end;
+
+function ContinentDenialTarget(var FT, TT: integer): boolean;
+var
+  C, B, EntryT, P, BestCost, CandidateFT: integer;
+begin
+  Result := False;
+  FT := 0;
+  TT := 0;
+  BestCost := 999999999;
+
+  for C := 1 to 6 do begin
+    P := COwner(C);
+    if (P > 0) and (P <> PMe) then begin
+      for B := 1 to CEntriesCount(C) do begin
+        EntryT := CEntry(C, B);
+        if TOwner(EntryT) = P then begin
+          if TArmies(EntryT) < BestCost then begin
+            for CandidateFT := 1 to 42 do begin
+              if TIsMine(CandidateFT) and TIsBordering(CandidateFT, EntryT) and
+                 (TArmies(CandidateFT) > TArmies(EntryT) + 2) then begin
+                BestCost := TArmies(EntryT);
+                FT := CandidateFT;
+                TT := EntryT;
+                Result := True;
+              end;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+end;
+
+function SafeCardAttack(var FT, TT: integer): boolean;
+var
+  T, B, BT, Score, BestScore, Margin, OwnerStrength: integer;
+begin
+  Result := False;
+  FT := 0;
+  TT := 0;
+  BestScore := -999999999;
+  Margin := SurvivalReserve;
+
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (TArmies(T) > 2) then begin
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if not TIsMine(BT) then begin
+          OwnerStrength := EffectiveStrength(TOwner(BT));
+          Score := 0;
+          Score := Score + (TArmies(T) - TArmies(BT)) * 8;
+          Score := Score - TArmies(BT) * 5;
+          Score := Score + EnemyFrontCount(BT) * 2;
+
+          { Prefer clipping the strongest opponent without chasing it deeply. }
+          if TOwner(BT) = StrongestEnemy then Score := Score + 8;
+
+          { Avoid feeding on the weakest player unless the attack is a real kill. }
+          if TOwner(BT) = WeakestEnemy then Score := Score - 10;
+
+          { Avoid entering South America from outside; Vexer also recognizes this trap. }
+          if (TContinent(BT) = 2) and (TContinent(T) <> 2) then Score := Score - 15;
+
+          { Keep enough mobile strength to avoid becoming Vexer's kill target. }
+          if MyMobileArmies - TArmies(BT) < Margin then Score := Score - 25;
+
+          if (TArmies(T) >= TArmies(BT) + 3) and (Score > BestScore) then begin
+            BestScore := Score;
+            FT := T;
+            TT := BT;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  Result := (FT > 0) and (BestScore > 0);
+end;
+
+function EliminationAttack(var FT, TT: integer): boolean;
+var
+  Target, T, B, BT, TargetCost, MyAvailable, BestEnemyA: integer;
+begin
+  Result := False;
+  FT := 0;
+  TT := 0;
+  Target := WeakestEnemy;
+  if Target = 0 then exit;
+
+  TargetCost := PArmiesCount(Target) + PTerritoriesCount(Target) + 5;
+  MyAvailable := MyMobileArmies;
+
+  { Only start a kill when the cards/reward justify the risk and reserve remains. }
+  if PCardCount(PMe) + PCardCount(Target) < 5 then exit;
+  if MyAvailable - TargetCost < SurvivalReserve then exit;
+
+  BestEnemyA := 999999999;
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (TArmies(T) > 3) then begin
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if (TOwner(BT) = Target) and (TArmies(BT) < BestEnemyA) and
+           (TArmies(T) > TArmies(BT) + 2) then begin
+          BestEnemyA := TArmies(BT);
+          FT := T;
+          TT := BT;
+        end;
+      end;
+    end;
+  end;
+  Result := FT > 0;
+end;
+
+procedure Assignment(var ToTerritory: integer);
+var
+  T, BestT, BestScore, Score, B, BT: integer;
+begin
+  ToTerritory := 0;
+  BestT := 0;
+  BestScore := -999999999;
+  for T := 1 to 42 do begin
+    if TOwner(T) = 0 then begin
+      Score := 0;
+      Score := Score - TBordersCount(T);
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if TIsMine(BT) then Score := Score + 8;
+      end;
+      if Score > BestScore then begin
+        BestScore := Score;
+        BestT := T;
+      end;
+    end;
+  end;
+  ToTerritory := BestT;
+end;
+
+procedure Placement(var ToTerritory: integer);
+var
+  T, BestT, BestScore, Score, EnemyT, EnemyA, Margin, WeakStrength: integer;
+begin
+  ToTerritory := 0;
+  SortMyArmies;
+  SortEnemies;
+  Margin := SurvivalReserve;
+  WeakStrength := WeakestEnemyStrength;
+  BestT := 0;
+  BestScore := -999999999;
+
+  for T := 1 to 42 do begin
+    if TIsMine(T) then begin
+      Score := 0;
+      if IsBorderTerritory(T) then Score := Score + 10;
+      Score := Score + EnemyFrontCount(T) * 4;
+
+      if WeakestAdjacentEnemy(T, EnemyT, EnemyA) then begin
+        Score := Score + (12 - EnemyA);
+        if TArmies(T) <= EnemyA + 2 then Score := Score + 15;
+        if TOwner(EnemyT) = StrongestEnemy then Score := Score + 5;
+      end;
+
+      { A concentrated stack is harder for Vexer to route through than many small fronts. }
+      if TArmies(T) = TArmies(MyArmyRank[1]) then Score := Score + 6;
+
+      { If near the weakest-player threshold, prioritize our strongest useful border. }
+      if EffectiveStrength(PMe) <= WeakStrength + Margin then begin
+        if IsBorderTerritory(T) then Score := Score + 12;
+        if TArmies(T) = TArmies(MyArmyRank[1]) then Score := Score + 8;
+      end;
+
+      if Score > BestScore then begin
+        BestScore := Score;
+        BestT := T;
+      end;
+    end;
+  end;
+
+  if BestT = 0 then begin
+    for T := 1 to 42 do if TIsMine(T) and (BestT = 0) then BestT := T;
+  end;
+  ToTerritory := BestT;
+end;
+
+procedure Attack(var FromTerritory, ToTerritory: integer);
+var
+  FT, TT, B, Legal, Target: integer;
+begin
+  FromTerritory := 0;
+  ToTerritory := 0;
+
+  { Continue a safe stored attack if it is still legal. }
+  FT := BG(BufLastAttackFrom);
+  TT := BG(BufLastAttackTo);
+  if (FT > 0) and (TT > 0) then begin
+    Legal := 0;
+    if TIsMine(FT) and (not TIsMine(TT)) and (TArmies(FT) > 2) then begin
+      for B := 1 to TBordersCount(FT) do if TBorder(FT, B) = TT then Legal := 1;
+    end;
+    if Legal = 1 then begin
+      if (TArmies(FT) >= TArmies(TT) + 2) and (BG(BufRepeatCount) < 3) then begin
+        FromTerritory := FT;
+        ToTerritory := TT;
+        BS(BufRepeatCount, BG(BufRepeatCount) + 1);
+        exit;
+      end;
+    end;
+    BS(BufLastAttackFrom, 0);
+    BS(BufLastAttackTo, 0);
+    BS(BufRepeatCount, 0);
+  end;
+
+  { In a two-player game, press the remaining opponent directly. }
+  if SAlivePlayersCount = 2 then begin
+    Target := WeakestEnemy;
+    if EliminationAttack(FT, TT) then begin
+      FromTerritory := FT;
+      ToTerritory := TT;
+    end else if SafeCardAttack(FT, TT) then begin
+      FromTerritory := FT;
+      ToTerritory := TT;
+    end;
+  end else begin
+    { Prefer a genuinely profitable elimination before routine card taking. }
+    if EliminationAttack(FT, TT) then begin
+      FromTerritory := FT;
+      ToTerritory := TT;
+    end else begin
+      { Break an owned continent cheaply before taking a routine card. }
+      if ContinentDenialTarget(FT, TT) and
+         (TArmies(FT) >= TArmies(TT) + 3) and
+         (MyMobileArmies - TArmies(TT) >= SurvivalReserve) then begin
+        FromTerritory := FT;
+        ToTerritory := TT;
+      end else if SafeCardAttack(FT, TT) then begin
+        FromTerritory := FT;
+        ToTerritory := TT;
+      end;
+    end;
+  end;
+
+  if FromTerritory > 0 then begin
+    BS(BufLastAttackFrom, FromTerritory);
+    BS(BufLastAttackTo, ToTerritory);
+    BS(BufRepeatCount, 0);
+  end;
+end;
+
+procedure Occupation(FromTerritory, ToTerritory: integer; var Armies: integer);
+var
+  FTA, FromThreat, ToThreat, B, BT, MoveNeed, ReserveBehind: integer;
+begin
+  BS(BufConqueredThisTurn, 1);
+  BS(BufLastConquered, ToTerritory);
+  FTA := TArmies(FromTerritory) - 1;
+  if FTA < 0 then FTA := 0;
+
+  FromThreat := 0;
+  for B := 1 to TBordersCount(FromTerritory) do begin
+    BT := TBorder(FromTerritory, B);
+    if not TIsMine(BT) then FromThreat := FromThreat + TArmies(BT);
+  end;
+
+  ToThreat := 0;
+  for B := 1 to TBordersCount(ToTerritory) do begin
+    BT := TBorder(ToTerritory, B);
+    if not TIsMine(BT) then ToThreat := ToThreat + TArmies(BT);
+  end;
+
+  { Keep a small reserve behind when both territories remain exposed. }
+  ReserveBehind := 1;
+  if FromThreat > 0 then ReserveBehind := 3;
+  MoveNeed := ToThreat + 2;
+
+  if ToThreat = 0 then Armies := 1
+  else if FromThreat = 0 then Armies := FTA
+  else begin
+    Armies := MoveNeed;
+    if Armies > FTA - ReserveBehind then Armies := FTA - ReserveBehind;
+    if Armies < 1 then Armies := 1;
+  end;
+
+  if Armies > FTA then Armies := FTA;
+  if Armies < 0 then Armies := 0;
+
+  BS(BufLastAttackFrom, 0);
+  BS(BufLastAttackTo, 0);
+  BS(BufRepeatCount, 0);
+end;
+
+procedure Fortification(var FromTerritory, ToTerritory, Armies: integer);
+var
+  T, B, BT, BestSource, BestDest, BestScore, Score: integer;
+begin
+  FromTerritory := 0;
+  ToTerritory := 0;
+  Armies := 0;
+  BestSource := 0;
+  BestDest := 0;
+  BestScore := -999999999;
+
+  { First move blocked armies one legal step toward a border. }
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (not IsBorderTerritory(T)) and (TArmies(T) > 1) then begin
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if TIsMine(BT) then begin
+          Score := EnemyFrontCount(BT) * 10 + TArmies(T);
+          if IsBorderTerritory(BT) then Score := Score + 20;
+          if Score > BestScore then begin
+            BestScore := Score;
+            BestSource := T;
+            BestDest := BT;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  { Otherwise consolidate a small adjacent stack into a stronger border stack. }
+  if BestSource = 0 then begin
+    for T := 1 to 42 do begin
+      if TIsMine(T) and (TArmies(T) > 1) then begin
+        for B := 1 to TBordersCount(T) do begin
+          BT := TBorder(T, B);
+          if TIsMine(BT) and IsBorderTerritory(BT) and
+             (TArmies(BT) >= TArmies(T)) then begin
+            Score := EnemyFrontCount(BT) * 10 + TArmies(BT) - TArmies(T);
+            if Score > BestScore then begin
+              BestScore := Score;
+              BestSource := T;
+              BestDest := BT;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  if BestSource > 0 then begin
+    FromTerritory := BestSource;
+    ToTerritory := BestDest;
+    Armies := TArmies(BestSource) - 1;
+  end;
+
+  BS(BufTurn, BG(BufTurn) + 1);
+  BS(BufConqueredThisTurn, 0);
+  BS(BufLastAttackFrom, 0);
+  BS(BufLastAttackTo, 0);
+  BS(BufRepeatCount, 0);
+end;
+
+begin
+  { CounterVexer has no one-time initialization requirements. }
+end.

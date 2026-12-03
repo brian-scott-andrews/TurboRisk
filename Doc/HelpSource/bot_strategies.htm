@@ -55,6 +55,19 @@ script setting, not a checkbox in the game interface.</p>
 
 <h2>Strategies</h2>
 <ul>
+  <li><b>Backfield</b> (<tt>backfield.trp</tt>) reinforces interior stacks
+  before pressured fronts, chooses a favorable adjacent attack and stops
+  after one conquest, including in duels. It moves interior reserves toward
+  reachable fronts. It is the corrected, renamed counter-vexer script and
+  does not identify Vexer.</li>
+  <li><b>Spoilsguard</b> (<tt>spoilsguard.trp</tt>) is the renamed
+  CounterVexer v0.1: it weighs survival reserves, opportunistic eliminations,
+  continent denial and card attacks. It records a conquest flag but does not
+  check it before later attacks.</li>
+  <li><b>Redoubt</b> (<tt>redoubt.trp</tt>) is the renamed CounterVexer v0.2:
+  it preserves reserves and seeks cheap continent breaks or card attacks,
+  with a separate duel strategy. Mid-turn placement can clear its intended
+  multiplayer one-conquest flag.</li>
   <li><b>Actuary</b> (<tt>actuary.trp</tt>) evaluates attacks with exact dice
   probabilities, abandons battles whose expected value turns unfavorable,
   plans eliminations, and concentrates forces toward a defensible continent.</li>
@@ -93,7 +106,9 @@ script setting, not a checkbox in the game interface.</p>
   modification, not a release by the original author.</li>
   <li><b>Brainless IV</b> (<tt>brainless_iv.trp</tt>) is a persistent,
   power-seeking player intended for ten-player games with progression-based
-  card trading; its author notes it is less effective under other rules.</li>
+  card trading; its author notes it is less effective under other rules.
+  Mattias Beimers credits Chiel ten Brinke's original Brainless as an
+  inspiration for Brainless IV.</li>
   <li><b>CardCollector</b> (<tt>cardcollector.trp</tt>) seeks one low-risk
   conquest each turn to collect a card, then stops attacking for that turn.
   It favors weak adjacent territories and avoids costly campaigns.</li>
@@ -140,6 +155,13 @@ script setting, not a checkbox in the game interface.</p>
   threshold. After conquest it balances armies between two fronts or moves
   forces forward from an interior territory; fortification sends the largest
   eligible interior reserve to a neighboring front.</li>
+  <li><b>Counterweight</b> (<tt>counterweight.trp</tt>) is a duel-focused
+  player that searches short campaigns for territory income, continent
+  completion and enemy bonus denial. It was independently implemented with AI
+  assistance, drawing strategy ideas from Digger's income pressure,
+  Challenger's concentrated campaigns and Actuary's dice-aware decisions;
+  it does not copy their source wholesale. Its performance against Vexer
+  remains experimental.</li>
   <li><b>Crusader</b> (<tt>crusader.trp</tt>) follows a strict set of rules
   without adapting its decisions.</li>
   <li><b>Defender</b> (<tt>defender.trp</tt>) is a Digger offshoot that uses
@@ -206,9 +228,9 @@ script setting, not a checkbox in the game interface.</p>
   losses. Human players win ties. If the target is unavailable, it attacks
   other opponents only at a force ratio of at least 1.5. This bot uses board
   snapshots rather than the action-history API, so captures measure hostile actions.</li>
-  <li><b>Hunter</b> (<tt>hunter.trp</tt>) chooses an opponent and directs its
-  play toward destroying that player, like pursuing a secret mission to
-  eliminate a specific color. It also has mild
+  <li><b>Hunter</b> (<tt>hunter.trp</tt>) is a Digger offshoot that chooses an
+  opponent and directs its play toward destroying that player, like pursuing
+  a secret mission to eliminate a specific color. It also has mild
   <a href="#cooperation">same-program attack favoritism</a>.</li>
   <li><b>Kingmaker</b> (<tt>kingmaker.trp</tt>) scores opponents by military
   and strategic strength, then directs attacks toward the leader.</li>
@@ -228,9 +250,10 @@ script setting, not a checkbox in the game interface.</p>
   <li><b>Piranha</b> (<tt>piranha.trp</tt>) is an aggressive player that
   particularly targets human opponents. Its author described it as simple
   and especially hostile to human players.</li>
-  <li><b>Pitbull</b> (<tt>pitbull.trp</tt>) focuses on retaking territories it
-  has lost, continuing its attack during that turn until it succeeds or runs
-  out of armies. Its author characterized it as a weak but focused opponent.
+  <li><b>Pitbull</b> (<tt>pitbull.trp</tt>) is a Digger offshoot that focuses
+  on retaking territories it has lost, continuing its attack during that
+  turn until it succeeds or runs out of armies. Its author characterized it
+  as a weak but focused opponent.
   It has mild <a href="#cooperation">same-program attack favoritism</a>.</li>
   <li><b>Quartermaster</b> (<tt>quartermaster.trp</tt>) builds a concentrated
   striking force at a favorable front, moves its largest interior reserve
@@ -241,7 +264,9 @@ script setting, not a checkbox in the game interface.</p>
   <li><b>Randy</b> (<tt>randy.trp</tt>) uses substantial randomness in
   placement and target selection, with a preference for favorable force
   ratios and an early conquest. Its author said it was made to test computer
-  opponents and hoped it could also stand up to human opponents.</li>
+  opponents and hoped it could also stand up to human opponents. Its source
+  credits its occupation and fortification routines as copied from Digger;
+  this does not establish when Randy was first created.</li>
   <li><b>Raptorbot</b> (<tt>raptorbot.trp</tt>) is an expanded Simple-based
   player described as best suited to chaotic nine- or ten-player games. Its
   author said it grew from repeatedly modifying Simple and was their first
@@ -307,9 +332,10 @@ script setting, not a checkbox in the game interface.</p>
   <li><b>Simple</b> (<tt>simple.trp</tt>) is a deliberately weak example
   demonstrating how to code a TurboRisk computer player; its author offered
   it as a starting point for creating other players.</li>
-  <li><b>Slave</b> (<tt>slave.trp</tt>) chooses a "master" it will not attack,
-  leaves the master's borders weakly defended, and attacks the master's
-  enemies. If the master is eliminated, it switches to Digger's style. Its
+  <li><b>Slave</b> (<tt>slave.trp</tt>) is a Digger offshoot that chooses a
+  "master" it will not attack, leaves the master's borders weakly defended,
+  and attacks the master's enemies. If the master is eliminated, it switches
+  to Digger's style. Its
   author described it as an experiment in this behavior, not a strategy
   intended to win. It also has mild
   <a href="#cooperation">same-program attack favoritism</a>, separate from
@@ -317,7 +343,8 @@ script setting, not a checkbox in the game interface.</p>
   <li><b>Struggler</b> (<tt>struggler.trp</tt>) is an early attempt at a
   strong TurboRisk program; its author called it their first serious try.</li>
   <li><b>Struggler+</b> (<tt>struggler+.trp</tt>) adds weak-human elimination
-  and an improved end game to Struggler.</li>
+  and an improved end game to Struggler. Its elimination code was adapted
+  from Vexer, as credited in its source.</li>
   <li><b>Tectonic</b> (<tt>Tectonic.trp</tt>) is a code hybrid combining
   routines from Plates and Basic, rather than just strategy inspiration.</li>
   <li><b>Turtle</b> (<tt>turtle.trp</tt>) favors survival and a small,

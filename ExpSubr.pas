@@ -2,7 +2,7 @@ unit ExpSubr;
 
 {$MODE Delphi}
 
-// Routines rese disponibili all'interprete
+// Routines available to the interpreter
 
 interface
 
@@ -154,7 +154,7 @@ function TIsBordering(T1, T2: integer): boolean;
 begin
   if (T1 > 0) and (T1 <= MAXTERRITORIES) and (T2 > 0) and
   (T2 <= MAXTERRITORIES) then
-    result := Confinante(T1, T2)
+    result := AreTerritoriesAdjacent(T1, T2)
   else
     result := false;
 end;
@@ -164,7 +164,7 @@ function TIsFront(T: integer): boolean;
 // territory occupied by opponents, false if not or T is out of range
 begin
   if (T > 0) and (T <= MAXTERRITORIES) then
-    result := Confine(T)
+    result := IsTerritoryFront(T)
   else
     result := false;
 end;
@@ -667,10 +667,10 @@ begin
     exit;
   end;
   with arPlayer[P] do begin
-    if NScambi < 8 then
-      result := RTradeValue[NScambi + 1]
+    if CardTrades < 8 then
+      result := RTradeValue[CardTrades + 1]
     else
-      result := RTradeValue[8] + (NScambi - 7) * RValueInc;
+      result := RTradeValue[8] + (CardTrades - 7) * RValueInc;
   end;
 end;
 
@@ -952,7 +952,7 @@ begin
       end;
     end;
   end;
-  // trova leader
+  // Find leader
   iMax := 0;
   for iG := 1 to MAXPLAYERS do begin
     iVal := arP[iG].T * 1000 + arP[iG].A;
@@ -1150,7 +1150,7 @@ begin
     if bTRCompRunning then
       sTRCompRuntimeLog := sTRCompRuntimeLog + 'Log: ' + M + LineEnding
     else
-      ScriviLog(M);
+      WriteGameLog(M);
 end;
 
 procedure UBufferSet(B: integer; V: double);

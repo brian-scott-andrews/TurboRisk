@@ -1689,7 +1689,7 @@ begin
   else
     sName := fCurrentFile;
   try
-    if RunTRPRoutine(sName, sSource, sRoutine, fContext, aParams,
+    if RunTRCompTestRoutine(sName, sSource, sRoutine, fContext, aParams,
       sReturnValue, sDiagnostics, DebugSourceLine, DebugIdle, fCompilerMode,
       ShowScriptDialog, bMainOnly, Sender <> fHistoricalRunMenuItem) then begin
       sDiagnostics := 'Routine: ' + sRoutine + LineEnding +

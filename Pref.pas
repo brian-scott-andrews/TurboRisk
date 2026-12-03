@@ -13,7 +13,7 @@ type
     tabPref: TPageControl;
     tbsToolbar: TTabSheet;
     cmdOK: TBitBtn;
-    cmdAnnulla: TBitBtn;
+    btnCancel: TBitBtn;
     cmdResetRules: TBitBtn;
     tbsMap: TTabSheet;
     chkMapHoover: TCheckBox;

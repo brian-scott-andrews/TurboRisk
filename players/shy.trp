@@ -26,20 +26,20 @@ Thanks: Thanks to Mario Ferrari, for creating this wonderful game (Turborisk) an
 
 procedure Assignment(var ToTerritory: integer);
 var
-  T,VarAuxi: integer;
+  T,wrapped: integer;
 begin
   // Choose a random unoccupied territory
   ToTerritory:=0;
   T:=trunc(URandom(42)+1);
-  VarAuxi:=0;
+  wrapped:=0;
   repeat
     if TOwner(T)=0 then
       ToTerritory:=T;
     T:=T+1;
-    if (T>42) and (VarAuxi=0) then 
+    if (T>42) and (wrapped=0) then
     begin
        T:=1;
-       VarAuxi:=1;
+       wrapped:=1;
     end;
   until (ToTerritory>0) or (T>42);
   // Prefer South America
@@ -54,7 +54,7 @@ end;
 
 procedure Placement(var ToTerritory: integer);
 var
-  Contador,Auxiliar,TInicial,T,VarAuxi,MaxArmies,FCount,F: integer;
+  CountWithArmies,hasOwnedNeighbor,startTerritory,T,wrapped,MaxArmies,FCount,F: integer;
 begin
   // Place armies on a frontier territory with fewer than 25 armies,
   // choosing the one closest to 25; otherwise use the territory with the most armies.
@@ -63,8 +63,8 @@ begin
   ToTerritory:=0;
   MaxArmies:=100;
   T:=trunc(URandom(42)+1);
-  TInicial:=T;
-  VarAuxi:=0;
+  startTerritory:=T;
+  wrapped:=0;
   repeat
     if (TIsFront(T)) and (TArmies(T)<MaxArmies) and (TArmies(T)<25) then
     begin
@@ -72,35 +72,35 @@ begin
       MaxArmies:=TArmies(T);
     end;
     T:=T+1;
-    if (T>42) and (VarAuxi=0) then 
+    if (T>42) and (wrapped=0) then
     begin
        T:=1;
-       VarAuxi:=1;
+       wrapped:=1;
     end;
-  until (VarAuxi=1) and (T>=TInicial);
+  until (wrapped=1) and (T>=startTerritory);
 
-  Auxiliar:=0;
+  hasOwnedNeighbor:=0;
   if (ToTerritory<>0) then begin
     if (TArmies(ToTerritory)=1) then begin
       FCount:=TBordersCount(ToTerritory);
       for F:=1 to FCount do begin
-        If TIsMine(TBorder(ToTerritory,F)) then Auxiliar:=1;
+        If TIsMine(TBorder(ToTerritory,F)) then hasOwnedNeighbor:=1;
       end;
-        if (Auxiliar=0) then ToTerritory:=0;
+        if (hasOwnedNeighbor=0) then ToTerritory:=0;
     end;
   end;
 
 
   // If only one territory has more than one army, place armies there
-  Contador:=0;
+  CountWithArmies:=0;
   for T:=1 to 42 do begin
-    if (TIsMine(T)) and (TArmies(T)>1) then Contador:=Contador+1;
+    if (TIsMine(T)) and (TArmies(T)>1) then CountWithArmies:=CountWithArmies+1;
   end;
-  if (Contador=1) then ToTerritory:=0;
-  if (Contador=0) and (TOwner(12)=PMe) then ToTerritory:=12;
-  if (Contador=0) and (TOwner(10)=PMe) then ToTerritory:=10;
-  if (Contador=0) and (TOwner(11)=PMe) then ToTerritory:=11;
-  if (Contador=0) and (TOwner(13)=PMe) then ToTerritory:=13;
+  if (CountWithArmies=1) then ToTerritory:=0;
+  if (CountWithArmies=0) and (TOwner(12)=PMe) then ToTerritory:=12;
+  if (CountWithArmies=0) and (TOwner(10)=PMe) then ToTerritory:=10;
+  if (CountWithArmies=0) and (TOwner(11)=PMe) then ToTerritory:=11;
+  if (CountWithArmies=0) and (TOwner(13)=PMe) then ToTerritory:=13;
 
 
 
@@ -108,8 +108,8 @@ begin
   if (ToTerritory=0) then begin
     MaxArmies:=0;
     T:=trunc(URandom(42)+1);
-    TInicial:=T;
-    VarAuxi:=0;
+    startTerritory:=T;
+    wrapped:=0;
     repeat
       if (TIsMine(T)) and (TArmies(T)>MaxArmies) then
       begin
@@ -117,12 +117,12 @@ begin
         MaxArmies:=TArmies(T);
       end;
       T:=T+1;
-      if (T>42) and (VarAuxi=0) then 
+      if (T>42) and (wrapped=0) then
       begin
          T:=1;
-         VarAuxi:=1;
+         wrapped:=1;
       end;
-    until (VarAuxi=1) and (T>=TInicial);
+    until (wrapped=1) and (T>=startTerritory);
   end;
 
 
@@ -138,8 +138,8 @@ end;
 
 procedure Attack(var FromTerritory, ToTerritory: integer);
 var
-  Completo,T2,F,FCount,T,ET,EA: integer;
-  MejorOpcion,temp: double;
+  ContinentsComplete,T2,F,FCount,T,ET,EA: integer;
+  BestAttackRatio,temp: double;
 begin
   // Attack the weakest neighboring territory from a territory with more than 25 armies,
   // provided the force ratio is at least 2 to 1. Do not enter new continents until
@@ -156,10 +156,10 @@ begin
     // Otherwise, find the best attack among our territories
     // (we need more than 25 armies and a force ratio of at least 2 to 1).
     // Do not enter another continent until finishing those already in progress.
-    MejorOpcion:=2;
-    Completo:=1;
+    BestAttackRatio:=2;
+    ContinentsComplete:=1;
     for T:=1 to 42 do begin
-      if (COwner(TContinent(T))=0) and (TIsMine(T)) then Completo:=0;
+      if (COwner(TContinent(T))=0) and (TIsMine(T)) then ContinentsComplete:=0;
     end;
     
     for T:=1 to 42 do begin
@@ -168,13 +168,13 @@ begin
         for F:=1 to FCount do begin
           T2:=TFront(T,F);
           temp:=TArmies(T)/TArmies(T2);
-          if (temp>9) or ((TArmies(T)>=25) or (FCount=1)) and (temp>MejorOpcion) and ((TContinent(T)=TContinent(T2)) or (Completo=1) or ((COwner(TContinent(T2))<>0) and (COwner(TContinent(T2))<>PMe)))
+          if (temp>9) or ((TArmies(T)>=25) or (FCount=1)) and (temp>BestAttackRatio) and ((TContinent(T)=TContinent(T2)) or (ContinentsComplete=1) or ((COwner(TContinent(T2))<>0) and (COwner(TContinent(T2))<>PMe)))
           then begin
             FromTerritory:=T;
             ToTerritory:=T2;
             UBufferSet(1,T);
             UBufferSet(2,T2);
-            MejorOpcion:=TArmies(T)/TArmies(T2);
+            BestAttackRatio:=TArmies(T)/TArmies(T2);
           end;
         end;
       end;

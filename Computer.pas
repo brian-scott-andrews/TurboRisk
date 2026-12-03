@@ -118,7 +118,7 @@ end;
 // ************************************************************
 
 // Choose a territory for initial assignment
-procedure CmpAssegnazione;
+procedure CmpAssignment;
 var
   iTo: integer;
   sMsg: string;
@@ -169,7 +169,7 @@ begin
     ClaimTerritory(iTo, iTurn);
     // Log
     if arPlayer[iTurn].KeepLog then
-      ScriviLog(arTerritory[iTo].Name + ' assigned.');
+      WriteGameLog(arTerritory[iTo].Name + ' assigned.');
     // Update the display and statistics
     DisplayTerritory(iTo);
     UpdateStats;
@@ -183,7 +183,7 @@ end;
 // ***********************************************
 
 // Choose a territory for placing a new army
-procedure CmpCollocaArmate(iDaCollocare: integer);
+procedure CmpPlacement(iArmiesToPlace: integer);
 var
   iTo: integer;
   sMsg: string;
@@ -191,7 +191,7 @@ var
 begin
   CPU_Phase(rtPlacement);
   // repeat placement procedure
-  while iDaCollocare > 0 do begin
+  while iArmiesToPlace > 0 do begin
     iTo := 0;
     try
       // prepare parameters to pass to the script executer
@@ -234,16 +234,16 @@ begin
          arTerritory[iTo].Army + 1]));
       // Log
       if arPlayer[iTurn].KeepLog then
-        ScriviLog('Army placement in ' + arTerritory[iTo].Name);
+        WriteGameLog('Army placement in ' + arTerritory[iTo].Name);
       // Place the army
-      CollocaArmata(iTo, iTurn, 1);
+      PlaceArmy(iTo, iTurn, 1);
     end
     else begin
       arPlayer[iTurn].NewArmy := 0; // force 0 new army to place
       break; // Stop the loop after an error
     end;
 
-    dec(iDaCollocare);
+    dec(iArmiesToPlace);
   end;
 
 end;
@@ -252,7 +252,7 @@ end;
 // * CONQUERED TERRITORY OCCUPATION ROUTINES *
 // ***************************************************************
 
-procedure CmpOccupa(iFrom, iTo: integer);
+procedure CmpOccupation(iFrom, iTo: integer);
 var
   iArmies: integer;
   sMsg: string;
@@ -307,7 +307,7 @@ begin
     end;
     // Log
     if arPlayer[iTurn].KeepLog then
-      ScriviLog('Occupation: troops move (' + IntToStr(iArmies)
+      WriteGameLog('Occupation: troops move (' + IntToStr(iArmies)
         + ') from ' + arTerritory[iFrom].Name + ' to ' + arTerritory[iTo]
         .Name);
     // Move the troops
@@ -327,11 +327,11 @@ end;
 // * ATTACK ROUTINES *
 // ********************************
 
-procedure CmpAttacco;
+procedure CmpAttack;
 var
   iFrom, iTo: integer;
   sMsg: string;
-  bEsito: boolean;
+  bAttackSucceeded: boolean;
 
 begin
 
@@ -390,7 +390,7 @@ begin
         ShowError(sMsg);
         exit;
       end;
-      if not Confinante(iFrom, iTo) then begin
+      if not AreTerritoriesAdjacent(iFrom, iTo) then begin
         sMsg := sMsg + 'Invalid "From->To"';
         ShowError(sMsg);
         exit;
@@ -404,8 +404,8 @@ begin
       LogTRPDecision(Format('Attack: %s (%d armies) -> %s (%d defenders)',
         [arTerritory[iFrom].Name, arTerritory[iFrom].Army,
          arTerritory[iTo].Name, arTerritory[iTo].Army]));
-      bEsito := PerformAttack(iFrom, iTo);
-      if bEsito then
+      bAttackSucceeded := PerformAttack(iFrom, iTo);
+      if bAttackSucceeded then
         LogTRPDecision('Attack result: captured ' + arTerritory[iTo].Name)
       else
         LogTRPDecision('Attack result: repelled at ' + arTerritory[iTo].Name);
@@ -414,20 +414,20 @@ begin
       if not bTRSimCLI then
         Application.ProcessMessages;
       // Handle the consequences of a successful attack
-      if bEsito then begin
+      if bAttackSucceeded then begin
         // Exit immediately if this attack wins the game
         if iNPlayers < 2 then
           exit;
         // Move troops into the conquered territory
         if arTerritory[iFrom].Army > 1 then begin
-          CmpOccupa(iFrom, iTo);
+          CmpOccupation(iFrom, iTo);
         end;
         // Place any armies gained from eliminating a player
         if bEliminatedPlayer then begin
           if RImmediateTrade then
             AssignNewArmies(true);
           if arPlayer[iTurn].NewArmy > 0 then begin
-            CmpCollocaArmate(arPlayer[iTurn].NewArmy);
+            CmpPlacement(arPlayer[iTurn].NewArmy);
           end;
         end;
       end
@@ -442,7 +442,7 @@ end;
 // * FORTIFICATION ROUTINES *
 // *********************************************
 
-procedure CmpTrasferimento;
+procedure CmpFortification;
 var
   iFrom, iTo, iArmies: integer;
   sMsg: string;
@@ -506,7 +506,7 @@ begin
       ShowError(sMsg);
       exit;
     end;
-    if not Confinante(iFrom, iTo) then begin
+    if not AreTerritoriesAdjacent(iFrom, iTo) then begin
       sMsg := sMsg + 'Invalid "From->To"';
       ShowError(sMsg);
       exit;
@@ -518,7 +518,7 @@ begin
     end;
     // Log
     if arPlayer[iTurn].KeepLog then
-      ScriviLog('Fortification: troops move (' + IntToStr(iArmies)
+      WriteGameLog('Fortification: troops move (' + IntToStr(iArmies)
         + ') from ' + arTerritory[iFrom].Name + ' to ' + arTerritory[iTo]
         .Name);
     // Move the troops
@@ -580,17 +580,17 @@ begin
   // Play a move according to state of the game
   case GameState of
     gsAssigning:
-      CmpAssegnazione;
+      CmpAssignment;
     gsDistributing:
       if arPlayer[iTurn].NewArmy > 0 then
-        CmpCollocaArmate(1);
+        CmpPlacement(1);
     gsPlaying: begin
         if arPlayer[iTurn].NewArmy > 0 then
-          CmpCollocaArmate(arPlayer[iTurn].NewArmy);
+          CmpPlacement(arPlayer[iTurn].NewArmy);
         if not bStopASAP then
-          CmpAttacco;
+          CmpAttack;
         if not bStopASAP and (iNPlayers > 1) then
-          CmpTrasferimento;
+          CmpFortification;
       end;
   end;
 

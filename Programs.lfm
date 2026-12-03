@@ -77,7 +77,7 @@ object fPrograms: TfPrograms
       0000}
     NumGlyphs = 2
   end
-  object cmdAnnulla: TBitBtn
+  object btnCancel: TBitBtn
     Left = 290
     Top = 340
     Width = 81

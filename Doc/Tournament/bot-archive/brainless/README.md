@@ -26,8 +26,8 @@ not in `players\`. Archived versions must not be run in tournaments unless
 explicitly requested. The IV-derived experiments were
 preserved from checkpoint `dba587b`; they were exploratory and not tournament
 benchmarked. The current versions keep the names
-`brainless V` and `brainless vi`. The original master-results file was not
-rewritten; the tournament scripts apply the cutoff only to VI when building
+`brainless V` and `brainless vi`. At the time, the original master-results file
+was not rewritten; the tournament scripts apply the cutoff only to VI when building
 statistics. The intermediate IV-derived helper snapshots were preserved for
 historical comparison and were not used in the route-planner rerun.
 

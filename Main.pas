@@ -241,7 +241,7 @@ begin
     GameCleanup;
     exit;
   end;
-  MostraIstruzioni;
+  ShowInstructions;
   UpdateGridPos;
   mnuFilSave.Enabled := true;
   cmdSaveGame.Enabled := true;
@@ -361,7 +361,7 @@ begin
   if GameState = gsStopped then
     exit;
   // search territory hoovered by mouse
-  iT := TrovaTerritorio(X, Y);
+  iT := FindTerritoryAt(X, Y);
   // if changed...
   if iT <> GetHooverTerritory then begin
     // set new hoovered territory
@@ -373,11 +373,11 @@ procedure TfMain.imgMapMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
   iT: Integer;
-  iColl: Integer;
+  iPlacementCount: Integer;
 begin
   if not bHumanTurn then
     exit;
-  iT := TrovaTerritorio(X, Y);
+  iT := FindTerritoryAt(X, Y);
   cmdEndTurn.Enabled := false; // disable "end turn" button
   // Pointing to a territory
   if iT > 0 then begin
@@ -387,7 +387,7 @@ begin
             ClaimTerritory(iT, iTurn);
             DisplayTerritory(iT);
             if arPlayer[iTurn].KeepLog then
-              ScriviLog(arTerritory[iT].Name + ' assigned.');
+              WriteGameLog(arTerritory[iT].Name + ' assigned.');
             // End the turn
             Supervisor;
             exit;
@@ -396,7 +396,7 @@ begin
       gsDistributing: begin
           if (arTerritory[iT].Owner = iTurn) and (arPlayer[iTurn].NewArmy > 0)
             then begin
-            CollocaArmata(iT, iTurn, 1);
+            PlaceArmy(iT, iTurn, 1);
             // End the turn
             Supervisor;
             exit;
@@ -407,29 +407,29 @@ begin
             hpPlacement: begin
                 if (arTerritory[iT].Owner = iTurn) and
                   (arPlayer[iTurn].NewArmy > 0) then begin
-                  iColl := 1;
+                  iPlacementCount := 1;
                   if ssShift in Shift then
-                    inc(iColl);
+                    inc(iPlacementCount);
                   if ssAlt in Shift then
-                    inc(iColl);
+                    inc(iPlacementCount);
                   if ssCtrl in Shift then
-                    inc(iColl);
-                  case iColl of
+                    inc(iPlacementCount);
+                  case iPlacementCount of
                     4:
-                      iColl := 25;
+                      iPlacementCount := 25;
                     3:
-                      iColl := 10;
+                      iPlacementCount := 10;
                     2:
-                      iColl := 5;
+                      iPlacementCount := 5;
                   end;
-                  CollocaArmata(iT, iTurn, iColl);
+                  PlaceArmy(iT, iTurn, iPlacementCount);
                   mnuFilSave.Enabled := false; // game save allowed only at the beginning of a turn
                   cmdSaveGame.Enabled := false;
                   if arPlayer[iTurn].NewArmy = 0 then begin
                     HumanPhase := hpAttack;
                     cmdEndTurn.Enabled := true; // enable "end turn" button
                   end;
-                  MostraIstruzioni;
+                  ShowInstructions;
                 end;
               end;
             hpAttack: begin
@@ -438,15 +438,15 @@ begin
                   if (arTerritory[iT].Owner = iTurn) and
                     (arTerritory[iT].Army >= 2) then begin
                     SetFromTerritory(iT);
-                    MostraIstruzioni;
+                    ShowInstructions;
                   end;
                 end
                 else begin
-                  if Confinante(GetFromTerritory, iT) then begin
+                  if AreTerritoriesAdjacent(GetFromTerritory, iT) then begin
                     if arTerritory[iT].Owner <> iTurn then begin
                       SetToTerritory(iT);
                       fMain.panStatus.Panels[2].Text := 'Attack in progress...';
-                      UomoAttacca(GetFromTerritory, iT);
+                      HumanAttack(GetFromTerritory, iT);
                       if iNPlayers < 2 then begin
                         // last opponent eliminated, the game ends
                         Supervisor;
@@ -458,7 +458,7 @@ begin
                       SetToTerritory(iT);
                       fMain.panStatus.Panels[2].Text :=
                         'Troops move in progress...';
-                      UomoSposta(GetFromTerritory, iT, true);
+                      HumanMove(GetFromTerritory, iT, true);
                       if arPlayer[iTurn].FlMove and RFinalMove then begin
                         // turn ends
                         SetFromTerritory(0);
@@ -470,7 +470,7 @@ begin
                   end;
                   SetFromTerritory(0);
                   SetToTerritory(0);
-                  MostraIstruzioni;
+                  ShowInstructions;
                 end;
               end;
           end;
@@ -480,7 +480,7 @@ begin
   else begin
     SetFromTerritory(0);
     SetToTerritory(0);
-    MostraIstruzioni;
+    ShowInstructions;
     if bHumanTurn and (GameState = gsPlaying) and (HumanPhase > hpPlacement)
       then begin
       cmdEndTurn.Enabled := true; // enable "end turn" button

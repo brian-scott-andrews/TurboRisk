@@ -173,12 +173,16 @@ and system dialogs follow Windows styling and may remain light.
 
 Routine tests run in an isolated game context. Territory, continent, player,
 turn-order, game-control, random-number, and script-runtime state is restored
-after each run; only the edited execution context (including player buffers)
-and the routine's results are returned to the editor.
+after each run. Each call starts with the edited player-buffer inputs; changed
+outputs are shown in the results without changing the next call's inputs.
 Script `URandom` uses a per-run generator, so it cannot advance or reseed the
 application's existing random stream. It follows the current FPC generator,
 not the original Delphi generator. Normal GUI runs use a fresh time-derived
 seed; repeating context and parameters does not freeze random choices.
+
+The shared `RunTRPRoutine` API returns updated buffers for chained game-oriented
+calls. The editor uses `RunTRCompTestRoutine` to keep its edited inputs separate
+from the working outputs.
 
 Build and run the TRComp regression workflow tests with:
 

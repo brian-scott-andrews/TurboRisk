@@ -14,7 +14,8 @@ uses
   TectonicPlacementTests, PortedAIRegressionTests, BrainlessRouteTests,
   Walker3Tests, ShadowTests, CooperationRecognitionTests, IdentityAblationTests,
   KamikazeTests, TortoiseTests, VultureTests, CounterweightTests,
-  RaptorPlacementTests, AustralianOptimizationTests, SearchOptimizationTests;
+  RaptorPlacementTests, AustralianOptimizationTests, SearchOptimizationTests,
+  CounterVexerTests;
 
 type
   TAutoConfirmTRComp = class(TfTRComp)
@@ -2300,6 +2301,9 @@ begin
     'end;' + LineEnding +
     'procedure IncrementBuffer;' + LineEnding +
     'begin UBufferSet(1, UBufferGet(1) + 1); end;' + LineEnding +
+    'procedure IncrementBuffers;' + LineEnding +
+    'begin UBufferSet(1, UBufferGet(1) + 1);' +
+    ' UBufferSet(500, UBufferGet(500) + 2); end;' + LineEnding +
     'function CheckRandomBounds: integer;' + LineEnding +
     'var I: integer; V: double;' + LineEnding +
     'begin Result := 1; for I := 1 to 100 do begin' + LineEnding +
@@ -2506,11 +2510,11 @@ begin
     '  Value := 1;' + LineEnding + '{$ELSE}' + LineEnding +
     '  Value := 2;' + LineEnding + '{$ENDIF}' + LineEnding +
     'end; begin end.';
-  Check(RunTRPRoutine('conditional-run.trp', ConditionalSource, 'Conditional',
+  Check(RunTRCompTestRoutine('conditional-run.trp', ConditionalSource, 'Conditional',
     Context, Parameters, ReturnValue, Diagnostics) and (Parameters[0] = 1),
     'Game-mode runner did not execute the active conditional: ' + Diagnostics);
   Parameters[0] := 0;
-  Check(RunTRPRoutine('conditional-run.trp', ConditionalSource, 'Conditional',
+  Check(RunTRCompTestRoutine('conditional-run.trp', ConditionalSource, 'Conditional',
     Context, Parameters, ReturnValue, Diagnostics, nil, nil, tcmHistorical) and
     (Parameters[0] = 2),
     'Historical-mode runner did not execute both branches: ' + Diagnostics);
@@ -2568,7 +2572,7 @@ begin
       for I := Low(CallbackNames) to High(CallbackNames) do
         Check(Pos(CallbackNames[I] + ' procedure not found', Diagnostics) > 0,
           'Compile omitted a missing callback: ' + Diagnostics);
-      Check(RunTRPRoutine('helper.trp', HelperSource, 'ReturnAnswer',
+      Check(RunTRCompTestRoutine('helper.trp', HelperSource, 'ReturnAnswer',
         Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode) and
         (ReturnValue = '42'),
         'Isolated helper testing requires unused game callbacks: ' + Diagnostics);
@@ -2578,13 +2582,13 @@ begin
         Diagnostics, Mode) and
         (Pos('Type mismatch in declaration of procedure ASSIGNMENT', Diagnostics) > 0),
         'Compile accepted an invalid declared callback: ' + Diagnostics);
-      Check(not RunTRPRoutine('bad-callback.trp', InvalidSource, 'ReturnAnswer',
+      Check(not RunTRCompTestRoutine('bad-callback.trp', InvalidSource, 'ReturnAnswer',
         Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode) and
         (Pos('Type mismatch in declaration of procedure ASSIGNMENT', Diagnostics) > 0),
         'Run accepted an invalid declared callback: ' + Diagnostics);
       Check(ValidateTRPSource('legacy-api.trp', Source.Text, Diagnostics, Mode),
         'Legacy API fixture did not compile: ' + Diagnostics);
-      Check(RunTRPRoutine('legacy-api.trp', Source.Text, 'ApiCompatibility',
+      Check(RunTRCompTestRoutine('legacy-api.trp', Source.Text, 'ApiCompatibility',
         Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode) and
         (Pos('Buffer 1: input 10, output 255', Diagnostics) > 0) and
         (Context.Buffers[1] = 10) and (Context.Buffers[500] = 0),
@@ -3648,7 +3652,7 @@ var
     SetLength(Parameters, Length(Inputs));
     for P := 0 to High(Inputs) do
       Parameters[P] := Inputs[P];
-    Check(RunTRPRoutine(FileName, Source.Text, Name, Context, Parameters,
+    Check(RunTRCompTestRoutine(FileName, Source.Text, Name, Context, Parameters,
       ReturnValue, Diagnostics, nil, nil, Mode) and (ReturnValue = ''),
       Name + ' callback invocation failed: ' + Diagnostics);
     for P := 0 to High(Inputs) do
@@ -3684,7 +3688,7 @@ begin
         Context.TerritoryArmies[I] := 3;
       end;
       SetLength(Parameters, 0);
-      Check(RunTRPRoutine(FileName, Source.Text, 'NativeAbi', Context, Parameters,
+      Check(RunTRCompTestRoutine(FileName, Source.Text, 'NativeAbi', Context, Parameters,
         ReturnValue, Diagnostics, nil, nil, Mode) and (ReturnValue = '31') and
         (Pos('Buffer 498: input 0, output 31', Diagnostics) > 0),
         'Native string/Boolean/Double or five-argument var binding failed: ' +
@@ -3730,7 +3734,7 @@ begin
     Context.Buffers[500] := 333;
     SetLength(Parameters, 0);
     for Mode := Low(TTRCompCompilerMode) to High(TTRCompCompilerMode) do begin
-      Check(RunTRPRoutine('scalars.trp', Source.Text, 'StateConstants',
+      Check(RunTRCompTestRoutine('scalars.trp', Source.Text, 'StateConstants',
         Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode),
         'State comparison failed: ' + Diagnostics);
       for I := Low(Continents) to High(Continents) do
@@ -3751,7 +3755,7 @@ begin
         'Historical player/card/shared-buffer state differs: ' + Diagnostics);
       Context.CardTradeByCombination := True;
       Context.Conquest := True;
-      Check(RunTRPRoutine('scalars.trp', Source.Text, 'StateConstants',
+      Check(RunTRCompTestRoutine('scalars.trp', Source.Text, 'StateConstants',
         Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode) and
         (Pos('Buffer 2: input 0, output 1', Diagnostics) > 0) and
         (Pos('Buffer 3: input 0, output 1', Diagnostics) > 0) and
@@ -3851,17 +3855,17 @@ begin
     Form.Free;
   end;
   SetLength(Parameters, 0);
-  Check(RunTRPRoutine('player-buffers.trp', ValidScript, 'IncrementBuffer',
+  Check(RunTRCompTestRoutine('player-buffers.trp', ValidScript, 'IncrementBuffer',
     Context, Parameters, ReturnValue, Diagnostics) and
     (Pos('Buffer 1: input 21, output 22', Diagnostics) > 0),
     'Runner did not use player 1 input: ' + Diagnostics);
-  Check(RunTRPRoutine('player-buffers.trp', ValidScript, 'CheckBufferBounds',
+  Check(RunTRCompTestRoutine('player-buffers.trp', ValidScript, 'CheckBufferBounds',
     Context, Parameters, ReturnValue, Diagnostics) and (ReturnValue = '1') and
     (Pos('Buffer 500: input 50, output 51', Diagnostics) > 0) and
     (Context.PlayerBuffers[1, MAXBUFFER] = 50),
     'Buffer boundaries or last input were incorrect: ' + Diagnostics);
   Context.CurrentPlayer := 2;
-  Check(RunTRPRoutine('player-buffers.trp', ValidScript, 'IncrementBuffer',
+  Check(RunTRCompTestRoutine('player-buffers.trp', ValidScript, 'IncrementBuffer',
     Context, Parameters, ReturnValue, Diagnostics) and
     (Pos('Buffer 1: input 32, output 33', Diagnostics) > 0) and
     (Context.PlayerBuffers[1, 1] = 21) and
@@ -4237,21 +4241,21 @@ begin
     RTradeValue[1] := 98;
     RValueInc := 97;
     SetLength(Parameters, 0);
-    Check(RunTRPRoutine('card-schedule.trp', ScriptSource, 'ReadTradeValue',
+    Check(RunTRCompTestRoutine('card-schedule.trp', ScriptSource, 'ReadTradeValue',
       Context, Parameters, ReturnValue, Diagnostics) and
       (ReturnValue = '21') and (RSetValue[csInf] = 99) and
       (RTradeValue[1] = 98) and (RValueInc = 97),
       'Custom first progressive trade value or rule restoration failed: ' +
       Diagnostics);
     Context.PlayerCardTrades[1] := 9;
-    Check(RunTRPRoutine('card-schedule.trp', ScriptSource, 'ReadTradeValue',
+    Check(RunTRCompTestRoutine('card-schedule.trp', ScriptSource, 'ReadTradeValue',
       Context, Parameters, ReturnValue, Diagnostics) and
       (ReturnValue = '34') and (RTradeValue[1] = 98) and
       (RValueInc = 97),
       'Custom progressive increment or repeated-run restoration failed: ' +
       Diagnostics);
     Context.ProgressiveTradeValues[1] := -1;
-    Check(not RunTRPRoutine('card-schedule.trp', ScriptSource, 'ReadTradeValue',
+    Check(not RunTRCompTestRoutine('card-schedule.trp', ScriptSource, 'ReadTradeValue',
       Context, Parameters, ReturnValue, Diagnostics) and
       (Pos('nonnegative', Diagnostics) > 0),
       'Negative custom trade schedule value was not rejected.');
@@ -4633,7 +4637,7 @@ begin
     Context.ActionHistoryGameID := 'snapshot-history';
     Context.ActionHistoryFromStart := True;
     SetLength(Parameters, 0);
-    bSuccess := RunTRPRoutine('snapshot-test.trp', ScriptSource,
+    bSuccess := RunTRCompTestRoutine('snapshot-test.trp', ScriptSource,
       'ImportedUtilityFlags', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Pos('Message: imported-message', Diagnostics) > 0) and
       (Pos('Log: imported-log', Diagnostics) > 0) and
@@ -4661,7 +4665,7 @@ begin
       (SnapshotMessage = 'imported-snapshot'),
       'Created TRD snapshot did not round-trip: ' + ErrorMessage);
     Context.CurrentPlayer := 1;
-    bSuccess := RunTRPRoutine('snapshot-test.trp', ScriptSource,
+    bSuccess := RunTRCompTestRoutine('snapshot-test.trp', ScriptSource,
       'ImportedUtilityFlags', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Pos('Log: imported-log', Diagnostics) > 0) and
       (Pos('Message: imported-message', Diagnostics) = 0) and
@@ -4669,19 +4673,19 @@ begin
       (Pos('Snapshot saved: ', Diagnostics) = 0),
       'Utility flags did not follow the current player: ' + Diagnostics);
     Context.CurrentPlayer := 2;
-    bSuccess := RunTRPRoutine('snapshot-test.trp', ScriptSource,
+    bSuccess := RunTRCompTestRoutine('snapshot-test.trp', ScriptSource,
       'SnapshotContextValue', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '42'),
       'Imported human status or CTIV was not available to the script: ' +
       Diagnostics);
     Context.CardTradeByCombination := True;
-    bSuccess := RunTRPRoutine('snapshot-test.trp', ScriptSource,
+    bSuccess := RunTRCompTestRoutine('snapshot-test.trp', ScriptSource,
       'SnapshotContextValue', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '0'),
       'Snapshot CTIV overrode combination-based card rules: ' + Diagnostics);
     Context.CardTradeByCombination := False;
     Context.PlayerComputer[2] := True;
-    bSuccess := RunTRPRoutine('snapshot-test.trp', ScriptSource,
+    bSuccess := RunTRCompTestRoutine('snapshot-test.trp', ScriptSource,
       'SnapshotContextValue', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '-1'),
       'Edited player computer status was not reflected in the script: ' + Diagnostics);
@@ -4844,7 +4848,7 @@ begin
       arPlayer[I].Computer := False;
       arPlayer[I].PrgFile := '';
       arPlayer[I].NewArmy := 0;
-      arPlayer[I].NScambi := 0;
+      arPlayer[I].CardTrades := 0;
       arPlayer[I].CardsHandling := chSmart;
       FillChar(arPlayer[I].Cards, SizeOf(arPlayer[I].Cards), 0);
       FillChar(arPlayer[I].Buffer, SizeOf(arPlayer[I].Buffer), 0);
@@ -4852,7 +4856,7 @@ begin
     arPlayer[1].Buffer[1] := 11.5;
     arPlayer[2].Buffer[1] := 22.5;
     arPlayer[2].Buffer[MAXBUFFER] := 33.5;
-    arPlayer[2].NScambi := 2;
+    arPlayer[2].CardTrades := 2;
     arPlayer[2].Cards[caInf] := 3;
     for I := 1 to MAXTERRITORIES do begin
       arTerritory[I].Owner := 0;
@@ -4908,7 +4912,7 @@ begin
       Context.ActionHistoryFromStart,
       'Saved-game action history was not imported.');
     SetLength(Params, 0);
-    Check(RunTRPRoutine('saved-game-test.trp',
+    Check(RunTRCompTestRoutine('saved-game-test.trp',
       'function SavedState: boolean; begin Result := ' +
       '(UBufferGet(1) = 22.5) and (PCardTurnInValue(2) = 23) and ' +
       '(HCount = 2) and (HGet(2, AF_KIND) = AK_ATTACK) and ' +
@@ -4918,17 +4922,17 @@ begin
       'Saved-game context was not used by the runner: ' + Diagnostics);
     Check(ActionCount = LiveHistoryCount,
       'Importing or running a saved context modified live game history.');
-    Check(RunTRPRoutine('saved-game-test.trp',
+    Check(RunTRCompTestRoutine('saved-game-test.trp',
       'function Again: integer; begin Result := HCount; end; begin end.',
       'Again', Context, Params, ReturnValue, Diagnostics) and
       (ReturnValue = '2'),
       'Imported history was not retained for a repeated run: ' + Diagnostics);
-    Check(not RunTRPRoutine('saved-game-test.trp',
+    Check(not RunTRCompTestRoutine('saved-game-test.trp',
       'function InvalidIndex: integer; begin Result := HGet(3, AF_KIND); end; begin end.',
       'InvalidIndex', Context, Params, ReturnValue, Diagnostics) and
       (Pos('outside 1..2', Diagnostics) > 0),
       'Invalid imported-history index did not report an error: ' + Diagnostics);
-    Check(not RunTRPRoutine('saved-game-test.trp',
+    Check(not RunTRCompTestRoutine('saved-game-test.trp',
       'function InvalidField: integer; begin Result := HGet(1, 99); end; begin end.',
       'InvalidField', Context, Params, ReturnValue, Diagnostics) and
       (Pos('Action field 99', Diagnostics) > 0),
@@ -5078,6 +5082,72 @@ begin
     'TRD fixture fields were not imported.');
 end;
 
+procedure TestIsolatedBufferInputs;
+var
+  Context: TTRCompContext;
+  OutputBuffers: TPlayerBuffer;
+  Parameters: array of Variant;
+  Diagnostics, ReturnValue, Source: string;
+  I: Integer;
+begin
+  InitializeContext(Context);
+  Context.Buffers[1] := 222;
+  Context.Buffers[500] := 333;
+  SetLength(Parameters, 0);
+  Source := StringReplace(ValidScript, 'begin end.',
+    'begin UBufferSet(1, 999); UBufferSet(500, 999); end.', []);
+  for I := 1 to 2 do begin
+    Check(RunTRCompTestRoutine('workflow-test.trp', Source,
+      'IncrementBuffers', Context, Parameters, OutputBuffers, ReturnValue,
+      Diagnostics), 'Isolated buffer test failed: ' + Diagnostics);
+    Check((Context.Buffers[1] = 222) and (Context.Buffers[500] = 333),
+      'Routine execution changed the edited input buffers.');
+    Check((OutputBuffers[1] = 223) and (OutputBuffers[500] = 335),
+      'Routine execution did not start from the original input buffers.');
+  end;
+  Context.Buffers[1] := 7;
+  Check(RunTRCompTestRoutine('workflow-test.trp', Source,
+    'IncrementBuffers', Context, Parameters, OutputBuffers, ReturnValue,
+    Diagnostics), 'Edited buffer test failed: ' + Diagnostics);
+  Check((Context.Buffers[1] = 7) and (OutputBuffers[1] = 8),
+    'Routine execution did not use the newly edited input.');
+  Check(not RunTRCompTestRoutine('workflow-test.trp', Source,
+    'MissingRoutine', Context, Parameters, OutputBuffers, ReturnValue,
+    Diagnostics), 'Missing routine unexpectedly succeeded.');
+  Check((Context.Buffers[1] = 7) and (OutputBuffers[1] = 7),
+    'Failed execution changed the buffer inputs or returned stale output.');
+end;
+
+procedure TestGameBufferChaining;
+var
+  Context: TTRCompContext;
+  Parameters: array of Variant;
+  Diagnostics, ReturnValue: string;
+  I: Integer;
+begin
+  InitializeContext(Context);
+  Context.Buffers[1] := 222;
+  Context.Buffers[500] := 333;
+  SetLength(Parameters, 0);
+  for I := 1 to 2 do begin
+    Check(RunTRPRoutine('game-buffers.trp', ValidScript, 'IncrementBuffers',
+      Context, Parameters, ReturnValue, Diagnostics),
+      'Game buffer chaining failed: ' + Diagnostics);
+    Check((Context.Buffers[1] = 222 + I) and
+      (Context.Buffers[500] = 333 + 2 * I),
+      'The game-oriented runner did not return buffers for the next call.');
+  end;
+  Context.UsePerPlayerBuffers := True;
+  Context.PlayerBuffersInitialized := True;
+  Context.PlayerBuffers[Context.CurrentPlayer, 1] := 17;
+  Check(RunTRPRoutine('game-buffers.trp', ValidScript, 'IncrementBuffer',
+    Context, Parameters, ReturnValue, Diagnostics),
+    'Per-player game buffer execution failed: ' + Diagnostics);
+  Check((Context.PlayerBuffers[Context.CurrentPlayer, 1] = 18) and
+    (Context.Buffers[1] = 224),
+    'Game execution did not keep per-player and shared buffers distinct.');
+end;
+
 procedure TestRoutineExecution;
 var
   Context: TTRCompContext;
@@ -5155,11 +5225,11 @@ begin
   sG_AppPath := SnapshotRoot;
   try
     SetLength(Parameters, 0);
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'CheckRandomBounds',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'CheckRandomBounds',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '1'),
       'Script random values were outside their documented bounds: ' + Diagnostics);
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'Mutate', Context,
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'Mutate', Context,
       Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'TRP procedure execution failed: ' + Diagnostics);
@@ -5197,7 +5267,7 @@ begin
     SetURandomSeed(1729);
     SetLength(Parameters, 1);
     Parameters[0] := 7;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'FailAfterMutation',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'FailAfterMutation',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(not bSuccess and (Pos('TRComp test contexts have no action history',
       Diagnostics) > 0) and (Pos('Message: before failure', Diagnostics) > 0),
@@ -5214,7 +5284,7 @@ begin
       'Routine failure changed the game random-number sequence.');
 
     SetLength(Parameters, 0);
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'UtilityFlags',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'UtilityFlags',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Pos('Message: enabled-message', Diagnostics) > 0) and
       (Pos('Log: enabled-log', Diagnostics) > 0) and
@@ -5232,7 +5302,7 @@ begin
       not arPlayer[1].UDialogEnabled and not arPlayer[1].USnapShotEnabled,
       'Utility flag test leaked its changes into the game state.');
 
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'CapturedDialogResult',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'CapturedDialogResult',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '0') and
       (Pos('Dialog requested: choice [Yes;No]', Diagnostics) > 0),
@@ -5240,7 +5310,7 @@ begin
       Diagnostics);
     sG_AppPath := '';
     try
-      bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'UtilityFlags',
+      bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'UtilityFlags',
         Context, Parameters, ReturnValue, Diagnostics);
       Check(not bSuccess and
         (Pos('Cannot create snapshot without an application path', Diagnostics) > 0),
@@ -5250,7 +5320,7 @@ begin
         'Snapshot failure leaked runtime or game state.');
       DebugProbe := TTRCompDebugProbe.Create;
       try
-        bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'UtilityFlags',
+        bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'UtilityFlags',
           Context, Parameters, ReturnValue, Diagnostics, DebugProbe.SourceLine,
           DebugProbe.Idle);
         Check(not bSuccess and
@@ -5269,7 +5339,7 @@ begin
     InitFailureSource := Copy(Source, 1, Length(Source) - Length('begin end.')) +
       'begin UBufferSet(1, 789); if HGet(1, 1) = 0 then UAbortGame; end.';
     SetLength(Parameters, 0);
-    bSuccess := RunTRPRoutine('initialization-failure.trp', InitFailureSource,
+    bSuccess := RunTRCompTestRoutine('initialization-failure.trp', InitFailureSource,
       'IncrementBuffer', Context, Parameters, ReturnValue, Diagnostics);
     Check(not bSuccess and
       (Pos('TRComp test contexts have no action history', Diagnostics) > 0) and
@@ -5277,13 +5347,13 @@ begin
       (arPlayer[1].Buffer[1] = 999) and not bTRCompRunning and not bStopASAP,
       'Initialization failure was not reported or leaked state: ' + Diagnostics);
 
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'IncrementBuffer',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'IncrementBuffer',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Context.Buffers[1] = 10) and
       (Pos('Buffer 1: input 10, output 11', Diagnostics) > 0),
       'Routine execution did not report output while preserving buffer input: ' +
       Diagnostics);
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'IncrementBuffer',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'IncrementBuffer',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Context.Buffers[1] = 10) and
       (Pos('Buffer 1: input 10, output 11', Diagnostics) > 0),
@@ -5295,25 +5365,25 @@ begin
       'function InitializationState: integer;' + LineEnding +
       'begin RunCount := RunCount + 1; Result := RunCount; end;' + LineEnding +
       'begin RunCount := RunCount + 1; UBufferSet(1, UBufferGet(1) + 2); end.';
-    bSuccess := RunTRPRoutine('initialization-test.trp', InitSource,
+    bSuccess := RunTRCompTestRoutine('initialization-test.trp', InitSource,
       'InitializationState', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '2') and (Context.Buffers[1] = 10) and
       (Pos('Buffer 1: input 10, output 12', Diagnostics) > 0),
       'Script initialization did not use the buffer input: ' + Diagnostics);
-    bSuccess := RunTRPRoutine('initialization-test.trp', InitSource,
+    bSuccess := RunTRCompTestRoutine('initialization-test.trp', InitSource,
       'InitializationState', Context, Parameters, ReturnValue, Diagnostics,
       nil, nil, tcmGame, nil, False, False);
     Check(bSuccess and (ReturnValue = '1') and
       (Pos('Buffer 1: input 10, output 12', Diagnostics) = 0),
       'Historical routine run did not skip initialization: ' + Diagnostics +
       ' (result ' + ReturnValue + ')');
-    bSuccess := RunTRPRoutine('initialization-test.trp', InitSource,
+    bSuccess := RunTRCompTestRoutine('initialization-test.trp', InitSource,
       'InitializationState', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '2') and (Context.Buffers[1] = 10) and
       (Pos('Buffer 1: input 10, output 12', Diagnostics) > 0),
       'Repeated execution did not reinitialize script state: ' + Diagnostics);
     Context.Buffers[1] := 20;
-    bSuccess := RunTRPRoutine('initialization-test.trp', InitSource,
+    bSuccess := RunTRCompTestRoutine('initialization-test.trp', InitSource,
       'InitializationState', Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '2') and (Context.Buffers[1] = 20) and
       (Pos('Buffer 1: input 20, output 22', Diagnostics) > 0),
@@ -5322,19 +5392,19 @@ begin
 
     SetLength(Parameters, 1);
     Parameters[0] := 77;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'Assignment',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'Assignment',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Parameters[0] = 1),
       'Assignment callback did not return its parameter: ' + Diagnostics);
     Parameters[0] := 77;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'Placement',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'Placement',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Parameters[0] = 1),
       'Placement callback did not return its parameter: ' + Diagnostics);
     SetLength(Parameters, 2);
     Parameters[0] := 1;
     Parameters[1] := 2;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'Attack',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'Attack',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Parameters[0] = 0) and (Parameters[1] = 0),
       'Attack callback did not return its parameters: ' + Diagnostics);
@@ -5342,7 +5412,7 @@ begin
     Parameters[0] := 1;
     Parameters[1] := 2;
     Parameters[2] := 9;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'Occupation',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'Occupation',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Parameters[0] = 1) and (Parameters[1] = 2) and
       (Parameters[2] = 1),
@@ -5350,29 +5420,29 @@ begin
     Parameters[0] := 1;
     Parameters[1] := 2;
     Parameters[2] := 9;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'Fortification',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'Fortification',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (Parameters[0] = 1) and (Parameters[1] = 2) and
       (Parameters[2] = 0),
       'Fortification callback did not return its parameters: ' + Diagnostics);
     SetLength(Parameters, 0);
 
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'ReturnAnswer',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'ReturnAnswer',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'TRP function execution failed: ' + Diagnostics);
     Check(ReturnValue = '42', 'TRP function return value was not captured.');
 
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'HistoryCount',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'HistoryCount',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '0'),
       'Synthetic context exposed a live game action history: ' + Diagnostics);
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'ReadHistory',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'ReadHistory',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(not bSuccess, 'Synthetic context allowed reading a live game action');
     Check(ActionCount = 1, 'Synthetic routine changed the live action history');
 
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'TestArrayPassing',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'TestArrayPassing',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'Static/dynamic array routine execution failed: ' + Diagnostics);
@@ -5382,7 +5452,7 @@ begin
 
     SetLength(Parameters, 1);
     Parameters[0] := 8;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'AddFive', Context,
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'AddFive', Context,
       Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'TRP var-parameter execution failed: ' + Diagnostics);
@@ -5390,7 +5460,7 @@ begin
       'TRP routine did not return its updated var parameter.');
 
     Parameters[0] := 21;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'AddFive', Context,
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'AddFive', Context,
       Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'Second TRP routine execution failed: ' + Diagnostics);
@@ -5408,7 +5478,7 @@ begin
     Parameters[2] := 0;
     Parameters[3] := 0;
     Parameters[4] := 0;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'MyWeakestPath',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'MyWeakestPath',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'Wrapper routine calling TWeakestPath failed: ' + Diagnostics);
@@ -5421,7 +5491,7 @@ begin
     Parameters[2] := -1;
     Parameters[3] := -1;
     Parameters[4] := -1;
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'MyWeakestPath',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'MyWeakestPath',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess,
       'Wrapper routine failed for invalid territory input: ' + Diagnostics);
@@ -5430,7 +5500,7 @@ begin
       'TWeakestPath did not safely reject invalid territory input.');
 
     SetLength(Parameters, 0);
-    bSuccess := RunTRPRoutine('instruction-limit-test.trp',
+    bSuccess := RunTRCompTestRoutine('instruction-limit-test.trp',
       'procedure LoopForever; begin while True do begin end; end; begin end.',
       'LoopForever', Context, Parameters, ReturnValue, Diagnostics);
     Check(not bSuccess and
@@ -5441,7 +5511,7 @@ begin
     Check((ScriptExec = ExistingExec) and not bTRCompRunning and
       (Context.Buffers[1] = 10) and (arPlayer[1].Buffer[1] = 999),
       'Instruction-limit failure leaked runtime state.');
-    bSuccess := RunTRPRoutine('workflow-test.trp', Source, 'ReturnAnswer',
+    bSuccess := RunTRCompTestRoutine('workflow-test.trp', Source, 'ReturnAnswer',
       Context, Parameters, ReturnValue, Diagnostics);
     Check(bSuccess and (ReturnValue = '42'),
       'A routine could not run after an instruction-limit failure: ' + Diagnostics);
@@ -5501,7 +5571,7 @@ begin
   Context.TerritoryArmies[4] := 10;
   Context.TerritoryArmies[37] := 10;
   SetLength(Parameters, 0);
-  Check(RunTRPRoutine('api-probe.trp', ProbeSource, 'Probe', Context,
+  Check(RunTRCompTestRoutine('api-probe.trp', ProbeSource, 'Probe', Context,
     Parameters, ReturnValue, Diagnostics) and (ReturnValue = '1'),
     'Representative game APIs returned unexpected values: ' + Diagnostics +
     ' (result ' + ReturnValue + ')');
@@ -5583,12 +5653,12 @@ begin
       'Current Tortoise script did not compile: ' + Diagnostics);
     SetLength(Parameters, 1);
     Parameters[0] := 99;
-    Check(RunTRPRoutine(FileName, Source.Text, 'Placement', Context,
+    Check(RunTRCompTestRoutine(FileName, Source.Text, 'Placement', Context,
       Parameters, ReturnValue, Diagnostics) and (Parameters[0] = 1),
       'Tortoise placement failed in an empty-history context: ' + Diagnostics);
     Context.Buffers[1] := -1;
     Parameters[0] := 99;
-    Check(not RunTRPRoutine(FileName, Source.Text, 'Placement', Context,
+    Check(not RunTRCompTestRoutine(FileName, Source.Text, 'Placement', Context,
       Parameters, ReturnValue, Diagnostics) and
       (Pos('TRComp test contexts have no action history', Diagnostics) > 0),
       'Tortoise did not report unavailable action history: ' + Diagnostics);
@@ -5598,41 +5668,41 @@ begin
     Context.TerritoryOwner[2] := 2;
     Context.TerritoryArmies[2] := 3;
     SetLength(Parameters, 0);
-    Check(RunTRPRoutine('modern-api-probe.trp', NativeProbeSource, 'RelaxProbe',
+    Check(RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource, 'RelaxProbe',
       Context, Parameters, ReturnValue, Diagnostics) and (ReturnValue = '1'),
       'A09RelaxValues returned unexpected values: ' + Diagnostics +
       ' (result ' + ReturnValue + ')');
-    Check(not RunTRPRoutine('modern-api-probe.trp', NativeProbeSource,
+    Check(not RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource,
       'InvalidRelax', Context, Parameters, ReturnValue, Diagnostics) and
       (Pos('A09RelaxValues requires a 43-element value map', Diagnostics) > 0),
       'A09RelaxValues did not reject an invalid map: ' + Diagnostics);
-    Check(RunTRPRoutine('modern-api-probe.trp', NativeProbeSource, 'RelaxProbe',
+    Check(RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource, 'RelaxProbe',
       Context, Parameters, ReturnValue, Diagnostics) and (ReturnValue = '1'),
       'Modern API error prevented a subsequent run: ' + Diagnostics);
-    Check(RunTRPRoutine('modern-api-probe.trp', NativeProbeSource,
+    Check(RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource,
       'VulnerabilityProbe', Context, Parameters, ReturnValue, Diagnostics) and
       (ReturnValue = '1'),
       'A09Vulnerability array inputs/outputs differed: ' + Diagnostics +
       ' (result ' + ReturnValue + ')');
-    Check(not RunTRPRoutine('modern-api-probe.trp', NativeProbeSource,
+    Check(not RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource,
       'InvalidArmyMap', Context, Parameters, ReturnValue, Diagnostics) and
       (Pos('requires 43-element army and ownership maps', Diagnostics) > 0),
       'A09Vulnerability accepted a short army map: ' + Diagnostics);
-    Check(not RunTRPRoutine('modern-api-probe.trp', NativeProbeSource,
+    Check(not RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource,
       'InvalidMineMap', Context, Parameters, ReturnValue, Diagnostics) and
       (Pos('requires 43-element army and ownership maps', Diagnostics) > 0),
       'A09Vulnerability accepted a short ownership map: ' + Diagnostics);
-    Check(RunTRPRoutine('modern-api-probe.trp', NativeProbeSource,
+    Check(RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource,
       'VulnerabilityProbe', Context, Parameters, ReturnValue, Diagnostics) and
       (ReturnValue = '1'),
       'Invalid native arrays prevented a subsequent run: ' + Diagnostics);
     Context.TerritoryArmies[1] := 5;
-    Check(RunTRPRoutine('modern-api-probe.trp', NativeProbeSource, 'ScalarProbe',
+    Check(RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource, 'ScalarProbe',
       Context, Parameters, ReturnValue, Diagnostics) and (ReturnValue = '31'),
       'Modern scalar/by-reference APIs differed: ' + Diagnostics +
       ' (result ' + ReturnValue + ')');
     Context.CardTradeByCombination := True;
-    Check(RunTRPRoutine('modern-api-probe.trp', NativeProbeSource, 'ScalarProbe',
+    Check(RunTRCompTestRoutine('modern-api-probe.trp', NativeProbeSource, 'ScalarProbe',
       Context, Parameters, ReturnValue, Diagnostics) and (ReturnValue = '31'),
       'Modern combination-card APIs differed: ' + Diagnostics +
       ' (result ' + ReturnValue + ')');
@@ -5662,7 +5732,7 @@ begin
     for Mode := Low(TTRCompCompilerMode) to High(TTRCompCompilerMode) do
       for ExpectedCalls in [1, 71] do begin
         for I := 1 to 2 do begin
-          Check(RunTRPRoutine('edited.trp', Source.Text, 'SourceEditProbe',
+          Check(RunTRCompTestRoutine('edited.trp', Source.Text, 'SourceEditProbe',
             Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode,
             nil, False, ExpectedCalls = 71),
             'Source lifecycle probe failed: ' + Diagnostics);
@@ -5671,7 +5741,7 @@ begin
               Diagnostics) > 0), 'Routine globals were not fresh for each run (' +
               IntToStr(ExpectedCalls) + ' expected): ' + Diagnostics);
         end;
-        Check(RunTRPRoutine('edited.trp', ChangedSource, 'SourceEditProbe',
+        Check(RunTRCompTestRoutine('edited.trp', ChangedSource, 'SourceEditProbe',
           Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode,
           nil, False, ExpectedCalls = 71) and
           (Pos('Buffer 1: input 0, output 202', Diagnostics) > 0),
@@ -5748,7 +5818,7 @@ begin
       finally
         Form.Free;
       end;
-      Check(RunTRPRoutine(SnapshotName, Source.Text, 'StatusProbe',
+      Check(RunTRCompTestRoutine(SnapshotName, Source.Text, 'StatusProbe',
         EditedContext, Parameters, ReturnValue, Diagnostics),
         'Imported status probe failed: ' + Diagnostics);
       for I := 1 to MAXPLAYERS do begin
@@ -5843,7 +5913,7 @@ begin
           Routine := 'RandomProbe'
         else
           Routine := 'RandomFailure';
-        Succeeded := RunTRPRoutine('random-isolation.trp', Source.Text,
+        Succeeded := RunTRCompTestRoutine('random-isolation.trp', Source.Text,
           Routine, Context, Parameters, ReturnValue, Diagnostics, nil, nil, Mode);
         Check(Succeeded = not Odd(Attempt),
           'Unexpected random isolation probe outcome: ' + Diagnostics);
@@ -5925,19 +5995,19 @@ begin
       Context.TerritoryOwner[I] := 2;
   SavedGameState := GameState;
   SetLength(Parameters, 0);
-  Check(RunTRPRoutine('context-apis.trp', ProbeSource, 'Probe', Context,
+  Check(RunTRCompTestRoutine('context-apis.trp', ProbeSource, 'Probe', Context,
     Parameters, ReturnValue, Diagnostics) and (ReturnValue = '31'),
     'Context API values did not match the test state: ' + Diagnostics +
     ' (result ' + ReturnValue + ')');
   Check(GameState = SavedGameState, 'Playing test leaked game state.');
   Context.TerritoryOwner[2] := 0;
-  Check(RunTRPRoutine('context-apis.trp', ProbeSource, 'AssignmentAlive', Context,
+  Check(RunTRCompTestRoutine('context-apis.trp', ProbeSource, 'AssignmentAlive', Context,
     Parameters, ReturnValue, Diagnostics) and (ReturnValue = '1'),
     'Assigning state did not keep active players alive: ' + Diagnostics +
     ' (result ' + ReturnValue + ')');
   Check(GameState = SavedGameState, 'Assignment test leaked game state.');
   Context.CardTradeByCombination := True;
-  Check(RunTRPRoutine('context-apis.trp', ProbeSource, 'ComboValue', Context,
+  Check(RunTRCompTestRoutine('context-apis.trp', ProbeSource, 'ComboValue', Context,
     Parameters, ReturnValue, Diagnostics) and (ReturnValue = '0'),
     'Combination card rules were not exposed to the script: ' + Diagnostics);
 end;
@@ -5950,22 +6020,22 @@ var
 begin
   InitializeContext(Context);
   SetLength(Parameters, 0);
-  Check(not RunTRPRoutine('invalid.trp', 'procedure Broken; begin := ; end.',
+  Check(not RunTRCompTestRoutine('invalid.trp', 'procedure Broken; begin := ; end.',
     'Broken', Context, Parameters, ReturnValue, Diagnostics) and
     (Diagnostics <> ''), 'Malformed source did not report a compile failure.');
   Context.PlayerActive[1] := False;
-  Check(not RunTRPRoutine('valid.trp', ValidScript, 'ReturnAnswer',
+  Check(not RunTRCompTestRoutine('valid.trp', ValidScript, 'ReturnAnswer',
     Context, Parameters, ReturnValue, Diagnostics) and
     (Pos('current player must be active', Diagnostics) > 0),
     'An inactive current player was not rejected.');
   Context.PlayerActive[1] := True;
   Context.TerritoryOwner[1] := MAXPLAYERS + 1;
-  Check(not RunTRPRoutine('valid.trp', ValidScript, 'ReturnAnswer',
+  Check(not RunTRCompTestRoutine('valid.trp', ValidScript, 'ReturnAnswer',
     Context, Parameters, ReturnValue, Diagnostics) and
     (Pos('invalid owner', Diagnostics) > 0),
     'An invalid territory owner was not reported.');
   Context.TerritoryOwner[1] := 1;
-  Check(RunTRPRoutine('valid.trp', ValidScript, 'ReturnAnswer',
+  Check(RunTRCompTestRoutine('valid.trp', ValidScript, 'ReturnAnswer',
     Context, Parameters, ReturnValue, Diagnostics) and (ReturnValue = '42'),
     'A valid run did not recover after invalid input: ' + Diagnostics);
 end;
@@ -5986,7 +6056,7 @@ begin
     InitializeContext(Context);
     SetLength(Parameters, 1);
     Parameters[0] := 99;
-    Check(RunTRPRoutine(FileName, Source.Text, 'Assignment', Context,
+    Check(RunTRCompTestRoutine(FileName, Source.Text, 'Assignment', Context,
       Parameters, ReturnValue, Diagnostics) and (Parameters[0] = 2),
       'Simple assignment did not select the first free territory: ' + Diagnostics);
     for I := 1 to MAXTERRITORIES do begin
@@ -5998,7 +6068,7 @@ begin
     Context.TerritoryArmies[2] := 5;
     Context.TerritoryArmies[1] := 1;
     Parameters[0] := 99;
-    Check(RunTRPRoutine(FileName, Source.Text, 'Placement', Context,
+    Check(RunTRCompTestRoutine(FileName, Source.Text, 'Placement', Context,
       Parameters, ReturnValue, Diagnostics) and (Parameters[0] = 1),
       'Simple placement did not select the most threatened front: ' + Diagnostics);
   finally
@@ -6024,7 +6094,7 @@ begin
     Context.TerritoryOwner[2] := 2;
     SetLength(Parameters, 1);
     Parameters[0] := 0;
-    Check(RunTRPRoutine(FileName, Source.Text, 'Assignment', Context,
+    Check(RunTRCompTestRoutine(FileName, Source.Text, 'Assignment', Context,
       Parameters, ReturnValue, Diagnostics),
       'Historical assignment failed: ' + Diagnostics);
     Territory := Parameters[0];
@@ -6055,7 +6125,7 @@ begin
     Context.Buffers[500] := 333;
     SetLength(Parameters, 0);
     for I := 1 to 2 do begin
-      Check(RunTRPRoutine(FileName, Source.Text, 'IncrementBuffer', Context,
+      Check(RunTRCompTestRoutine(FileName, Source.Text, 'IncrementBuffer', Context,
         Parameters, ReturnValue, Diagnostics),
         'Historical buffer probe failed: ' + Diagnostics);
       Check((Context.Buffers[1] = 222) and (Context.Buffers[500] = 333) and
@@ -6088,7 +6158,7 @@ begin
   Probe := TTRCompDebugProbe.Create;
   try
     Probe.BreakpointLine := 4;
-    Succeeded := RunTRPRoutine('debug-test.trp', ScriptSource, 'Assignment',
+    Succeeded := RunTRCompTestRoutine('debug-test.trp', ScriptSource, 'Assignment',
       Context, Parameters, ReturnValue, Diagnostics, Probe.SourceLine,
       Probe.Idle);
     Check(Succeeded,
@@ -6102,7 +6172,7 @@ begin
     Probe.IdleCalls := 0;
     Probe.BreakpointHits := 0;
     Parameters[0] := 4;
-    Succeeded := RunTRPRoutine('debug-historical.trp', ScriptSource, 'Assignment',
+    Succeeded := RunTRCompTestRoutine('debug-historical.trp', ScriptSource, 'Assignment',
       Context, Parameters, ReturnValue, Diagnostics, Probe.SourceLine, Probe.Idle,
       tcmHistorical);
     Check(Succeeded and (Probe.BreakpointHits > 0) and (Parameters[0] = 5),
@@ -6112,7 +6182,7 @@ begin
     Probe.BreakpointHits := 0;
     Probe.BreakpointLine := 6;
     Parameters[0] := 4;
-    Succeeded := RunTRPRoutine('debug-stop-test.trp', ScriptSource, 'Assignment',
+    Succeeded := RunTRCompTestRoutine('debug-stop-test.trp', ScriptSource, 'Assignment',
       Context, Parameters, ReturnValue, Diagnostics, Probe.SourceLine,
       Probe.Idle);
     Check((Probe.BreakpointHits > 0) and (Probe.IdleCalls > 0) and
@@ -6121,7 +6191,7 @@ begin
       Diagnostics);
     Probe.StopAtPause := False;
     Probe.BreakpointLine := 0;
-    Succeeded := RunTRPRoutine('debug-retry-test.trp', ScriptSource, 'Assignment',
+    Succeeded := RunTRCompTestRoutine('debug-retry-test.trp', ScriptSource, 'Assignment',
       Context, Parameters, ReturnValue, Diagnostics, Probe.SourceLine,
       Probe.Idle);
     Check(Succeeded and (Parameters[0] = 5),
@@ -6137,7 +6207,7 @@ begin
     Probe.IdleCalls := 0;
     Probe.BreakpointHits := 0;
     Parameters[0] := 4;
-    Succeeded := RunTRPRoutine('debug-stop-init.trp', ScriptSource, 'Assignment',
+    Succeeded := RunTRCompTestRoutine('debug-stop-init.trp', ScriptSource, 'Assignment',
       Context, Parameters, ReturnValue, Diagnostics, Probe.SourceLine,
       Probe.Idle);
     Check((Probe.BreakpointHits > 0) and not Succeeded and
@@ -6162,6 +6232,20 @@ begin
       Halt(0);
     end;
     Application.Initialize;
+    if (ParamCount = 1) and (ParamStr(1) = '--buffer-reset-tests') then begin
+      TestIsolatedBufferInputs;
+      TestGameBufferChaining;
+      WriteLn('TRComp isolated inputs and game buffer chaining passed.');
+      Halt(0);
+    end;
+    if (ParamCount = 1) and (ParamStr(1) = '--trcomp-core-tests') then begin
+      TestContextEditing;
+      TestRoutineExecution;
+      TestIsolatedBufferInputs;
+      TestGameBufferChaining;
+      WriteLn('TRComp core workflow tests passed.');
+      Halt(0);
+    end;
     if (ParamCount = 1) and (ParamStr(1) = '--trcomp-mode-persistence') then begin
       TestCompilerModePersistence;
       WriteLn('Compiler mode default and persistence passed.');
@@ -6316,6 +6400,10 @@ begin
       RunRaptorPlacementTests;
       Halt(0);
     end;
+    if (ParamCount=1) and (ParamStr(1)='--counter-vexer-tests') then begin
+      RunCounterVexerTests;
+      Halt(0);
+    end;
     if (ParamCount=1) and (ParamStr(1)='--counterweight-tests') then begin
       RunCounterweightTests;
       Halt(0);
@@ -6348,6 +6436,8 @@ begin
     TestVectorContextMap;
     TestRandomTerritoryAssignment;
     TestRoutineExecution;
+    TestIsolatedBufferInputs;
+    TestGameBufferChaining;
     RunBrainlessMovementTests;
     RunAustralianOptimizationTests;
     RunEnemyCostOptimizationTests;
@@ -6356,6 +6446,7 @@ begin
     RunErasorMovementTests;
     RunZotobAttackTests;
     RunTectonicPlacementTests;
+    RunCounterVexerTests;
     RunRaptorPlacementTests;
     RunPortedAIRegressionTests;
     RunBrainlessRouteTests;

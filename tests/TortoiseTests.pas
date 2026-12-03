@@ -46,7 +46,7 @@ var Context: TTRCompContext;
         raise Exception.Create('Tortoise fortification territory out of range');
       if (Context.TerritoryOwner[Integer(Params[0])]<>Context.CurrentPlayer) or
          (Context.TerritoryOwner[Integer(Params[1])]<>Context.CurrentPlayer) or
-         not Confinante(Integer(Params[0]),Integer(Params[1])) or
+         not AreTerritoriesAdjacent(Integer(Params[0]),Integer(Params[1])) or
          (Integer(Params[2])<1) or
          (Integer(Params[2])>=Context.TerritoryArmies[Integer(Params[0])]) then
         raise Exception.Create('Tortoise returned an illegal fortification');

@@ -42,7 +42,7 @@ var
         (TT < 1) or (TT > MAXTERRITORIES) then Exit;
       Result := (State.TerritoryOwner[FT] = State.CurrentPlayer) and
         (State.TerritoryOwner[TT] <> State.CurrentPlayer) and
-        (State.TerritoryArmies[FT] > 1) and Confinante(FT, TT);
+        (State.TerritoryArmies[FT] > 1) and AreTerritoriesAdjacent(FT, TT);
     end;
 
     procedure Compare;

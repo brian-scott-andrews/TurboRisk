@@ -19,7 +19,7 @@ type
     Label2: TLabel;
     Label3: TLabel;
     cmdOK: TBitBtn;
-    cmdAnnulla: TBitBtn;
+    btnCancel: TBitBtn;
     txtMapAuthor: TEdit;
     Label4: TLabel;
     txtMapRevision: TEdit;
