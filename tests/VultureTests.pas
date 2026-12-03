@@ -73,10 +73,10 @@ begin
   Run('Attack',2,0,0,0);
   Run('Occupation',3,39,40,5);
   for I:=1 to 8 do OldTrade[I]:=RTradeValue[I];
-  OldTrades:=arPlayer[1].NScambi;
+  OldTrades:=arPlayer[1].CardTrades;
   try
     for I:=1 to 8 do RTradeValue[I]:=30;
-    arPlayer[1].NScambi:=0;
+    arPlayer[1].CardTrades:=0;
     Reset;
     Context.TerritoryOwner[40]:=2; Context.TerritoryArmies[40]:=3;
     Context.PlayerCards[2,Low(TCard)]:=4;
@@ -103,7 +103,7 @@ begin
     Run('Attack',2,0,0,0);
   finally
     for I:=1 to 8 do RTradeValue[I]:=OldTrade[I];
-    arPlayer[1].NScambi:=OldTrades;
+    arPlayer[1].CardTrades:=OldTrades;
   end;
   Reset;
   Context.TerritoryOwner[40]:=1; Context.TerritoryOwner[41]:=1;

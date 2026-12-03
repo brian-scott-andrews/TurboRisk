@@ -5,13 +5,13 @@ unit Human;
 interface
 
 // Show instructions to the human player
-procedure MostraIstruzioni;
+procedure ShowInstructions;
 
 // Human attack
-procedure UomoAttacca(iTf, iTt: integer);
+procedure HumanAttack(iTf, iTt: integer);
 
 // Human troop movement
-procedure UomoSposta(iTf, iTt: integer; bMove: boolean);
+procedure HumanMove(iTf, iTt: integer; bMove: boolean);
 
 implementation
 
@@ -19,7 +19,7 @@ uses SysUtils, Controls,
      Globals, Main, Attack, Move, ActionHistory;
 
 // Show instructions to the human player
-procedure MostraIstruzioni;
+procedure ShowInstructions;
 var
   sMsg: string;
 begin
@@ -53,7 +53,7 @@ begin
 end;
 
 // Human attack
-procedure UomoAttacca(iTf, iTt: integer);
+procedure HumanAttack(iTf, iTt: integer);
 begin
   fAttack.iTf := iTf;
   fAttack.iTt := iTt;
@@ -63,7 +63,7 @@ begin
     if bEliminatedPlayer and (iNPlayers<2) then exit;
     // Move troops into the conquered territory
     if arTerritory[iTf].Army>1 then
-      UomoSposta(iTf, iTt, false);
+      HumanMove(iTf, iTt, false);
     // Check whether captured cards should be traded
     if bEliminatedPlayer then begin
       if RImmediateTrade then AssignNewArmies(true);
@@ -73,7 +73,7 @@ begin
 end;
 
 // Human troop movement
-procedure UomoSposta(iTf, iTt: integer; bMove: boolean);
+procedure HumanMove(iTf, iTt: integer; bMove: boolean);
 var
   FromBefore, ToBefore, Kind: Integer;
   Completed: Boolean;
@@ -92,7 +92,7 @@ begin
   if not (Completed and bMove) then begin
     SetFromTerritory(0);
     SetToTerritory(0);
-    MostraIstruzioni;
+    ShowInstructions;
   end;
 end;
 

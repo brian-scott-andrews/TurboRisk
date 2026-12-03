@@ -9,6 +9,7 @@ backup
 Original*
 lhelp/lhelp
 *.sgl
+!Doc/Tournament/data/historical-master.sgl
 *.scl
 history.txt
 *.lps
@@ -69,3 +70,5 @@ lib/
 lhelp/lib/
 tests/lib/
 PascalScript/dunit/ifps3.res
+.aider*
+/*.rsj

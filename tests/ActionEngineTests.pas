@@ -21,8 +21,8 @@ procedure TMoveDriver.ClickMove(Data: PtrInt);
 begin
   if Cancel then fMove.cmdCancelClick(nil)
   else begin
-    Dec(fMove.iProv, 2);
-    Inc(fMove.iDest, 2);
+    Dec(fMove.iSourceArmies, 2);
+    Inc(fMove.iDestinationArmies, 2);
     fMove.cmdOkClick(nil);
   end;
 end;
@@ -75,36 +75,36 @@ begin
     ClaimTerritory(3, 2);
     Check((ActionCount = 3) and (ActionValue(3, AF_PLAYER) = 2) and
       (ActionValue(3, AF_TO_AFTER) = 1), 'Shared assignment hook failed');
-    CollocaArmata(1, 1, 10);
+    PlaceArmy(1, 1, 10);
     Check((ActionValue(4, AF_KIND) = AK_PLACEMENT) and
       (ActionValue(4, AF_TO_BEFORE) = 1) and
       (ActionValue(4, AF_TO_AFTER) = 11), 'Shared placement hook failed');
     arPlayer[1].NewArmy := 2;
-    CollocaArmata(1, 1, 20);
+    PlaceArmy(1, 1, 20);
     Check(ActionValue(5, AF_ARMIES) = 2, 'Placement recorded requested rather than actual armies');
     TransferArmies(1, 2, 2, AK_FORTIFICATION);
     Check((ActionValue(6, AF_FROM_BEFORE) = 13) and
       (ActionValue(6, AF_FROM_AFTER) = 11), 'Shared troop movement hook failed');
     Before := ActionCount;
     Application.QueueAsyncCall(Driver.ClickMove, 0);
-    UomoSposta(1, 2, True);
+    HumanMove(1, 2, True);
     Check((ActionCount = Before + 1) and
       (ActionValue(ActionCount, AF_KIND) = AK_FORTIFICATION) and
       (ActionValue(ActionCount, AF_ARMIES) = 2), 'Human fortification was not recorded');
     arPlayer[1].FlMove := False;
     Application.QueueAsyncCall(Driver.ClickMove, 0);
-    UomoSposta(1, 2, False);
+    HumanMove(1, 2, False);
     Check(ActionValue(ActionCount, AF_KIND) = AK_OCCUPATION,
       'Human occupation was not recorded');
     Before := ActionCount;
     FromArmy := arTerritory[1].Army;
     Driver.Cancel := True;
     Application.QueueAsyncCall(Driver.ClickMove, 0);
-    UomoSposta(1, 2, True);
+    HumanMove(1, 2, True);
     Check((ActionCount = Before) and (arTerritory[1].Army = FromArmy),
       'Cancelled human move changed history or board');
     arPlayer[1].NewArmy := 100;
-    CollocaArmata(1, 1, 100);
+    PlaceArmy(1, 1, 100);
     RandSeed := 123;
     fAttack.iTf := 1;
     fAttack.iTt := 3;

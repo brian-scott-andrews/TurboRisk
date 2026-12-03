@@ -240,23 +240,23 @@ begin
   with fPlayers do begin
     cboColor.Selected := arPlayer[i].Color;
     if arPlayer[i].Computer then begin
-      optTipo.ItemIndex := 1;
+      optPlayerType.ItemIndex := 1;
       txtName.Text := arPlayer[i].PrgFile;
     end
     else begin
-      optTipo.ItemIndex := 0;
+      optPlayerType.ItemIndex := 0;
       txtName.Text := arPlayer[i].Name;
     end;
     cboPrgFile.Text := arPlayer[i].PrgFile;
-    optCarte.ItemIndex := ord(arPlayer[i].CardsHandling);
+    optCards.ItemIndex := ord(arPlayer[i].CardsHandling);
     chkLog.Checked := arPlayer[i].KeepLog;
   end;
   // show fPlayers form
   if fPlayers.ShowModal = mrOK then begin
     with fPlayers do begin
       // put player's parameters into array
-      arPlayer[i].Computer := optTipo.ItemIndex = 1;
-      arPlayer[i].CardsHandling := TCardsHandling(optCarte.ItemIndex);
+      arPlayer[i].Computer := optPlayerType.ItemIndex = 1;
+      arPlayer[i].CardsHandling := TCardsHandling(optCards.ItemIndex);
       arPlayer[i].Color := cboColor.Selected;
       arPlayer[i].KeepLog := chkLog.Checked;
       if arPlayer[i].Computer then begin
@@ -279,14 +279,14 @@ end;
 
 procedure TfNewGame.cmdOKClick(Sender: TObject);
 var
-  iG, iAttivi: integer;
+  iG, iActivePlayers: integer;
 begin
   ActivePlayers;
-  iAttivi := 0;
+  iActivePlayers := 0;
   for iG := 1 to MAXPLAYERS do begin
     with arPlayer[iG] do begin
       if Active then begin
-        inc(iAttivi);
+        inc(iActivePlayers);
         if Computer then begin
           if not FileExists(sG_AppPath + 'players' + PathDelim + PrgFile) then begin
             MessageDlg(Name + ':' + sG_AppPath + 'players' +PathDelim + PrgFile +
@@ -298,7 +298,7 @@ begin
     end;
   end;
 
-  if iAttivi < 2 then begin
+  if iActivePlayers < 2 then begin
     ModalResult := mrNone;
     MessageDlg('At least two players required.', mtError, [mbOK], 0);
   end;

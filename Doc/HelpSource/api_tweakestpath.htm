@@ -30,7 +30,8 @@ The "cost" of a path is computed considering the total number of enemy armies al
 plus 1 per each territory to conquer (corresponds to EA + PL). TWeakestPath returns the 
 path with the minimum cost among all the possible paths.
 <p>
-Returns false if ST or DT are out of range or if the path doesn't exist.
+Returns false if ST or DT are out of range, if ST equals DT, or if the path
+doesn't exist. Out-of-range endpoints or equal endpoints set TT, PL and EA to 0.
 <p>
 The "var" variables will contain return information on the path from ST to DT:
 <ul>

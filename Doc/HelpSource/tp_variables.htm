@@ -10,16 +10,16 @@
 
 <h1>Types, Variables, Expressions</h1>
 
-You can define your own variables, procedures and functions. Please remember
-that all your variables will be	<B>local</B>
-variables, that is they will be erased between calls.
-Even if you give your own variables a global scope, out of any procedure,
-they will not preserve their value. This happens because TurboRisk uses the
-same space to load and execute all of the different computer player programs,
-turn after turn. 
+You can define your own variables, procedures and functions. Script globals
+are not permanent storage: TurboRisk reloads the computer player's script at
+the start of its turn, resetting its variables. Calls made within the same
+loaded turn can share globals, but their values do not survive into the next
+turn. The game's main block runs during new-game initialization, not before
+every callback. In <a href="tp_trcomp_run.htm">TRComp</a>, each routine test
+loads a fresh script and normally runs its main block before the selected routine.
 <p>
 To overcome this problem and offer a permanent storage space, TurboRisk provides 
-100 internal buffers per player, which you can have access to through the 
+500 internal buffers per player, numbered 1 through 500, accessible through the
 UBufferSet and UBufferGet functions. 
 Each buffer contains a value of type <I>double.</I>
 Be sure to use the	<I>trunc()</I>
@@ -36,9 +36,9 @@ function when assigning the value of a buffer to an integer value:
 </code>
 
 <p>
-The TurboRisk interpreter is not very tolerant about <B>type mixing</B> in expressions and logical
-conditions. The following code aborts execution, because it compares an integer value with
-a double value:
+The current runtime supports mixed integer and floating-point comparisons.
+For example, the following comparison does not require truncating the
+floating-point expression:
 <p>
 <code>
 	<b>var</b>
@@ -49,21 +49,9 @@ a double value:
 	<br>
 	&nbsp;&nbsp;if PArmiesCount(T)&gt;TotalArmies * 0.35 then
 </code>
-<P>
-The correct code fragment is the following:
 <p>
-<code>
-	<b>var</b>
-	<br>
-	&nbsp;&nbsp;TotalArmies: integer;
-	<br>
-	<b>begin</b>
-	<br>
-	&nbsp;&nbsp;if PArmiesCount(T)&gt;trunc(TotalArmies * 0.35) then
-</code>
-
-<p>
-You need to be careful when using this method though. Consider the following example:
+Use <code>Trunc</code> only when discarding the fractional part is intended.
+It can change a comparison's meaning. Consider the following example:
 <p>
 <code>
 	<b>var</b> 
@@ -93,8 +81,8 @@ You can use type casting in this case to get the correct result:
 </code>
 
 <p>
-There are some other cases where type mixing requires attention. 
-For example in logical expressions:
+The division operator <code>/</code> can produce a fractional result, and
+that result can be compared with a double:
 <p>
 <code>
 	<b>var</b>
@@ -110,22 +98,8 @@ For example in logical expressions:
 	&nbsp;&nbsp;if (TArmies(T) / i) &lt; d then ...
 </code>
 <p>
-This code stops the interpreter any time TArmies(T)/i is not a whole number. 
-The trunc() function is not appropriate in this case, so it is necessary to use type casting instead:
-<p>
-<code>
-	<b>var</b>
-	<br>
-	&nbsp;&nbsp;i: integer;
-	<br>
-	&nbsp;&nbsp;d: double;
-	<br>
-	<b>begin</b>
-	<br>
-	&nbsp;&nbsp;...
-	<br>
-	&nbsp;&nbsp;if (double(TArmies(T))) / (double(i)) &lt; d then ...
-	</code>
+Check that the divisor is nonzero. A fractional result alone does not stop
+the current interpreter. Use <code>div</code> when integer division is intended.
 
 
 <p>

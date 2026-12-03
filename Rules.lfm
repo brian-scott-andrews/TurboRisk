@@ -24,7 +24,7 @@ object fRules: TfRules
     TabOrder = 0
     object tbsRules: TTabSheet
       Caption = 'Board setup'
-      object optAssegnazione: TRadioGroup
+      object optAssignment: TRadioGroup
         Left = 5
         Top = 20
         Width = 171
@@ -199,7 +199,7 @@ object fRules: TfRules
         Height = 13
         Caption = 'Max cards held'
       end
-      object optUsoCarte: TRadioGroup
+      object optCardUsage: TRadioGroup
         Left = 5
         Top = 5
         Width = 350
@@ -212,9 +212,9 @@ object fRules: TfRules
           'Based on progression'
         )
         TabOrder = 0
-        OnClick = optUsoCarteClick
+        OnClick = optCardUsageClick
       end
-      object panCostante: TGroupBox
+      object panConstant: TGroupBox
         Left = 5
         Top = 60
         Width = 161
@@ -290,7 +290,7 @@ object fRules: TfRules
           OnKeyPress = txtNumOnlyKeyPress
         end
       end
-      object panProgressivo: TGroupBox
+      object panProgressive: TGroupBox
         Left = 182
         Top = 60
         Width = 186
@@ -463,7 +463,7 @@ object fRules: TfRules
     end
     object tbsMove: TTabSheet
       Caption = 'Troop move'
-      object chkTrasfFinale: TCheckBox
+      object chkFinalMove: TCheckBox
         Left = 10
         Top = 25
         Width = 181
@@ -502,7 +502,7 @@ object fRules: TfRules
     TabOrder = 1
     OnClick = cmdOKClick
   end
-  object cmdAnnulla: TBitBtn
+  object btnCancel: TBitBtn
     Left = 100
     Top = 325
     Width = 81

@@ -1,0 +1,52 @@
+// Isolated compatibility probe, not a playable strategy.
+// cat scatter Cat cat
+var ProbeCalls: Integer;
+
+procedure Assignment(var ToTerritory: Integer); begin end;
+procedure Placement(var ToTerritory: Integer); begin end;
+procedure Attack(var FromTerritory, ToTerritory: Integer); begin end;
+procedure Occupation(FromTerritory, ToTerritory: Integer; var Armies: Integer);
+begin end;
+procedure Fortification(var FromTerritory, ToTerritory, Armies: Integer);
+begin end;
+
+procedure SourceEditProbe;
+begin
+  ProbeCalls := ProbeCalls + 1;
+  UBufferSet(1, 101);
+  UBufferSet(2, ProbeCalls);
+end;
+
+procedure StatusProbe;
+var I, Flags: Integer;
+begin
+  for I := 1 to 10 do begin
+    Flags := 0;
+    if PActive(I) then Flags := Flags + 1;
+    if PAlive(I) then Flags := Flags + 2;
+    if PHuman(I) then Flags := Flags + 4;
+    UBufferSet(I, Flags);
+  end;
+  UBufferSet(21, SPlayersCount);
+  UBufferSet(22, SAlivePlayersCount);
+  UBufferSet(23, PMe);
+  Flags := 0;
+  if PProgram(1) = 'human' then Flags := Flags + 1;
+  if PProgram(2) = 'mixed.trp' then Flags := Flags + 2;
+  if PProgram(3) = '' then Flags := Flags + 4;
+  if PName(1) = 'Human One' then Flags := Flags + 8;
+  if PName(10) = 'Player10' then Flags := Flags + 16;
+  UBufferSet(24, Flags);
+end;
+
+procedure RandomProbe;
+begin
+  UBufferSet(101, URandom(1000));
+  UBufferSet(102, URandom(0));
+  UBufferSet(103, URandom(-1));
+  UBufferSet(104, URandom(1));
+end;
+
+begin
+  ProbeCalls := 70;
+end.

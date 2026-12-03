@@ -38,7 +38,7 @@ type
   private
     procedure UpdateDisplay;
   public
-    iProv, iDest, iMinDest,
+    iSourceArmies, iDestinationArmies, iMinDest,
     iTf, iTt: integer;        // Territories to attack from and to
   end;
 
@@ -63,9 +63,9 @@ begin
   else
     Top := fMain.Top + 290;
   // Initialize the controls
-  iProv := arTerritory[iTf].Army;
-  iDest := arTerritory[iTt].Army;
-  iMinDest := iDest;
+  iSourceArmies := arTerritory[iTf].Army;
+  iDestinationArmies := arTerritory[iTt].Army;
+  iMinDest := iDestinationArmies;
   panFromTerr.Caption := arTerritory[iTf].Name;
   panToTerr.Caption   := arTerritory[iTt].Name;
   UpdateDisplay;
@@ -74,14 +74,14 @@ end;
 procedure TfMove.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
   if (ModalResult<>mrCancel) and arPlayer[iTurn].KeepLog then
-    ScriviLog('Troops move (' + IntToStr(arTerritory[iTt].Army-iMinDest)
+    WriteGameLog('Troops move (' + IntToStr(arTerritory[iTt].Army-iMinDest)
               + ') from ' + arTerritory[iTf].Name + ' to ' + arTerritory[iTt].Name);
 end;
 
 procedure TfMove.UpdateDisplay;
 begin
-  panFromArmies.Caption := IntToStr(iProv);
-  panToArmies.Caption   := IntToStr(iDest);
+  panFromArmies.Caption := IntToStr(iSourceArmies);
+  panToArmies.Caption   := IntToStr(iDestinationArmies);
 end;
 
 procedure TfMove.MoveArmiesClick(Sender: TObject);
@@ -89,17 +89,17 @@ var
   iMove: integer;
 begin
  iMove := (Sender as TControl).Tag;
- if iProv-iMove<1 then iMove := iProv - 1;
- if iDest+iMove<iMinDest then iMove := iMinDest - iDest;
- dec(iProv,iMove);
- inc(idest,iMove);
+ if iSourceArmies-iMove<1 then iMove := iSourceArmies - 1;
+ if iDestinationArmies+iMove<iMinDest then iMove := iMinDest - iDestinationArmies;
+ dec(iSourceArmies,iMove);
+ inc(iDestinationArmies,iMove);
  UpdateDisplay;
 end;
 
 procedure TfMove.cmdOkClick(Sender: TObject);
 begin
-  arTerritory[iTf].Army := iProv;
-  arTerritory[iTt].Army := iDest;
+  arTerritory[iTf].Army := iSourceArmies;
+  arTerritory[iTt].Army := iDestinationArmies;
   DisplayTerritory(iTf);
   DisplayTerritory(iTt);
   if arTerritory[iTt].Army=iMinDest then  // If the armies are unchanged
@@ -111,7 +111,7 @@ end;
 procedure TfMove.cmdAllClick(Sender: TObject);
 begin
   arTerritory[iTf].Army := 1;
-  arTerritory[iTt].Army := iDest + iProv - 1;
+  arTerritory[iTt].Army := iDestinationArmies + iSourceArmies - 1;
   DisplayTerritory(iTf);
   DisplayTerritory(iTt);
   if arTerritory[iTt].Army=iMinDest then  // If the armies are unchanged
@@ -122,18 +122,18 @@ end;
 
 procedure TfMove.cmdBalanceClick(Sender: TObject);
 var
-  iBal, iResto: integer;
+  iBal, iRemainder: integer;
 begin
-  iBal := (iProv + iDest) div 2;
-  iResto := (iProv + iDest) mod 2;
-  iProv := iBal;
-  iDest := iBal + iResto;
-  while iDest<iMinDest do begin
-    inc(iDest);
-    dec(iProv);
+  iBal := (iSourceArmies + iDestinationArmies) div 2;
+  iRemainder := (iSourceArmies + iDestinationArmies) mod 2;
+  iSourceArmies := iBal;
+  iDestinationArmies := iBal + iRemainder;
+  while iDestinationArmies<iMinDest do begin
+    inc(iDestinationArmies);
+    dec(iSourceArmies);
   end;
-  arTerritory[iTf].Army := iProv;
-  arTerritory[iTt].Army := iDest;
+  arTerritory[iTf].Army := iSourceArmies;
+  arTerritory[iTt].Army := iDestinationArmies;
   DisplayTerritory(iTf);
   DisplayTerritory(iTt);
   if arTerritory[iTt].Army=iMinDest then  // If the armies are unchanged

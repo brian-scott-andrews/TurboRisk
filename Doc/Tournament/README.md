@@ -7,10 +7,12 @@ reference only and is not used by the game.
 ## Matrix files
 
 `bot-matrix.html` is the current-version reference matrix, built from
-deduplicated `master_results.sgl` data. It uses
+the deduplicated materialized master in `data\` and validated against its
+provenance ledgers. It uses
 `current-version-cutoffs.csv` to exclude older source versions from
 the affected bots' current cells while preserving unchanged opponents' evidence.
-Raw historical master rows are retained. It also excludes games involving Actuary
+Original replaced timeout rows are retained in the recovery ledger. The matrix
+also excludes games involving Actuary
 dated before 23 October 2026. Doomstack results from before that date are
 retained under the name `challenger` to distinguish the pre-stalemate version
 from the current `doomstack`; results from 23 October onward retain the
@@ -29,7 +31,7 @@ Safety-only fixes do not reset historical matrix coverage. Valid completed,
 time-limited and turn-limited games before the Brainless IV/V/VI movement guards, Zotob invalid-target
 guards, and Raptorbot placement-selection correction remain eligible. The
 explicit `brainless_iv pre-occupation-fix` result alias is pooled with IV for
-display only; raw master attribution is preserved. These are pooled strategy
+display only; the master attribution is preserved. These are pooled strategy
 results, not proof that fixes have no effect on outcomes. Error and
 watchdog-without-result attempts remain excluded. Genuine strategy boundaries
 (including route-planning VI versus legacy VI and
@@ -51,20 +53,62 @@ saved final board, not the player's last-turn counter. Opposite matrix
 directions need not sum to 100%, since two eliminated players both lose.
 Player hover totals distinguish overall wins, losses and ties from stopping
 reasons. Cell tooltips retain approximate 95% Jeffreys-prior credible intervals.
-Raw historical records and the archived matrix snapshot remain unchanged;
-the archive retains its original scoring policy.
+Original timeout records remain in the recovery ledger, and the archived matrix
+snapshot retains its original scoring policy.
 
-Recorded-seed timeout recovery overlays preserve the raw master and keep a
-ledger linking each completed replay to its original timeout. The derived
-matrix input replaces that outcome once rather than adding a second appearance.
-Unresolved retries retain the original outcome; new-seed reruns are not treated
-as replacements. Recovering a seed alone does not verify identical historical
-rules or opponent versions. An applied overlay is identified on the matrix page.
+The master contains selected recorded-seed timeout recoveries in place of
+their original timeout rows. The recovery ledger retains both outcomes and
+their link, so each appears once in the matrix. Unresolved retries retain the
+original outcome; new-seed reruns are independent games, not replacements.
+Recovering a seed alone does not verify identical historical rules or opponent
+versions.
 
 A historical roster containing both V and its legacy alias retains both seats
 when replayed with current V. These are self-play appearances, not distinct
 opponents; duplicate-player permission applies only to this verified alias
 collapse, not to ordinary tournament rosters.
+
+The completed November 2026 timeout follow-up adds 424 eligible recorded-seed
+recoveries to 923 eligible recoveries retained from the previous recovery set.
+Another 306 recorded-seed recoveries (205 from that overlay and 101 newer)
+cross an older Doomstack or Brainless VI strategy boundary and are excluded
+from replacement. The master also includes 3,008 independently
+seeded games from the follow-up (1,807 completed and 1,201 time-limited).
+Where a new-seed game was retried, its completed result takes precedence;
+otherwise its original valid outcome is retained. Watchdogs without results
+are excluded. The repository stores the materialized master with normalized LF
+line endings in `data\historical-master.sgl`, the selected outcomes and their
+seed, replay map, case ID and source-log SHA-256 in `data\recovery-ledger.csv`, and
+excluded cases in `data\excluded-recoveries.csv`. The historical recovery game
+logs and frozen runtimes are not included; the hashes identify those source
+logs but cannot by themselves verify their contents.
+
+The master also includes 24 CounterVexer sample games: 20 completed and four
+time-limited. Their seed, map, result and source-log hash are recorded in
+`data\countervexer-ledger.csv`; frozen input hashes are in
+`data\countervexer-input-hashes.json`. The sample used current bundled players,
+progressive cards, a 120-second simulator limit and a 150-second watchdog.
+Case 6 also timed out in a 300-second retry; only its original 120-second
+result is counted.
+
+The December 2026 180-second follow-up recorded 15 completed games and 163
+time-limited games; 76 cases were skipped, including interrupted cases.
+Fourteen completed recorded-seed replays already had eligible recoveries in
+the master, with the same winners and head-to-head scores, so they are not
+counted again. The remaining completion crossed the Brainless VI strategy
+boundary and is not substituted for the historical timeout. Matching seeds
+and outcomes do not establish identical historical conditions.
+
+Regenerate all matrix tabs from the repository root with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Doc\Tournament\rebuild-bot-matrix.ps1
+```
+
+The rebuild validates that ledger results are already present once in the
+materialized master, checks replacement and strategy boundaries, and does not
+reapply the ledger. To regenerate from a different master
+without this ledger, use `update-bot-matrix.ps1 -MasterResults <path>` instead.
 
 The **Exclude ties** checkbox removes the row bot's surviving-at-limit ties
 and equal-elimination-turn completed-game ties from displayed cells, sample sizes, intervals, row/column sorting

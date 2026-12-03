@@ -17,10 +17,12 @@ documented in [TRComp.md](../TRComp.md).
 ## Rebuilding TurboRisk help
 
 `HelpSource` contains the HTML source, table of contents, and assets used by
-the compiled help file. From the repository root, rebuild it with:
+the compiled help file. Ensure the Free Pascal `chmcmd` executable is on
+`PATH`; from the repository root, rebuild it with:
 
 ```powershell
-chmcmd .\Doc\HelpSource\TurboRisk.hhp
+Push-Location .\Doc\HelpSource
+try { chmcmd .\TurboRisk.hhp } finally { Pop-Location }
 ```
 
 This writes `Doc\TurboRisk.chm`. The TRP bot strategy descriptions are

@@ -10,7 +10,7 @@
 
 <h1>The TRM format</h1>
 
-A TurboRisk Map file (`.trm`) is a text file that stores map metadata and
+A TurboRisk Map file (<code>.trm</code>) is a text file that stores map metadata and
 territory points. The artwork is kept in a companion SVG or BMP file. Together
 these files make up a map package. A TRM contains:
 <ul>
@@ -39,8 +39,11 @@ paths provide the fill geometry and points are used by the map data.
 Though you can open a TRM file with any text editing program (like <code>Notepad</code>) and write or
 modify those information directly, the <a href="tm_trm_trmap.htm">TRMap</a> tool offers a much more 
 convenient way to do that.
-Keep the `.trm` file with its sibling `.svg` or `.bmp` artwork when moving the
-map. Territory borders and the 42-territory topology are defined by the game,
+Keep the <code>.trm</code> file with all its companion artwork when moving the
+map. Bitmap maps use a same-name <code>.bmp</code>; vector maps name their
+SVG in <code>[Map] VectorFile</code> and may also name a bitmap in
+<code>BackgroundFile</code>. These files must remain in the map's folder.
+Territory borders and the 42-territory topology are defined by the game,
 not by the TRM file.
 
 </body>

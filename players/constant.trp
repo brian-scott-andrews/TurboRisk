@@ -31,7 +31,7 @@ end;
 { ---- helpers for Placement (all top-level, defined before use) ---- }
 
 { c (the continent) is now passed in as a parameter }
-procedure grenz(t,h,c:integer);
+procedure MarkBorder(t,h,c:integer);
 var nnn:integer;
 begin
   if not (tisfront(t)) and (h<3) then
@@ -39,13 +39,13 @@ begin
     for nnn:=1 to 6 do
       begin
       if (tismine(tborder(t,nnn))) and not (tcontinent(tborder(t,nnn))=c) then
-        grenz(tborder(t,nnn),h+1,c);
+        MarkBorder(tborder(t,nnn),h+1,c);
       end;
     end
   else ubufferset(t,1+(cbonus(c)/h));
 end;
 
-procedure kontinentsicherung;
+procedure SecureContinents;
 var c,b,n,BT,BorderT:integer;
 begin
   for n:=1 to 42 do
@@ -60,7 +60,7 @@ begin
         if (BT>0) and not (cowner(tcontinent(BT))=pme) then
           begin
           if tismine(BT) then
-            grenz(BT,1,c)
+            MarkBorder(BT,1,c)
           else
             begin
             for n:=1 to 6 do
@@ -79,8 +79,8 @@ begin
     end;
 end;
 
-procedure kontinenteroberung;
-var t,c,pt,pa,et,ea,cmax,b,BT:integer; kontopt,maxxx:double;
+procedure EvaluateContinentConquest;
+var t,c,pt,pa,et,ea,cmax,b,BT:integer; continentScore,maxxx:double;
 begin
   for c:=1 to 6 do
     ubufferset(42+c,1);
@@ -90,8 +90,8 @@ begin
       begin
       canalysis(c,pt,pa,et,ea);
       if ea<1 then ea:=1;
-      kontopt:=(cbonus(c)/cborderscount(c))*(pa/ea);
-      ubufferset(42+c,kontopt);
+      continentScore:=(cbonus(c)/cborderscount(c))*(pa/ea);
+      ubufferset(42+c,continentScore);
       end;
     end;
   maxxx:=0;
@@ -110,8 +110,8 @@ begin
     begin
     canalysis(cmax,pt,pa,et,ea);
     if ea<1 then ea:=1;
-    kontopt:=(cbonus(cmax)/cborderscount(cmax))*((pa+pnewarmies(pme))/ea);
-    ubufferset(42+cmax,kontopt);
+    continentScore:=(cbonus(cmax)/cborderscount(cmax))*((pa+pnewarmies(pme))/ea);
+    ubufferset(42+cmax,continentScore);
     end;
   for t:=1 to 42 do
     begin
@@ -135,8 +135,8 @@ begin
   tmax:=0;
   if (ubufferget(50)<>11) or (ubufferget(49)<>11) then
     begin
-    kontinentsicherung;
-    kontinenteroberung;
+    SecureContinents;
+    EvaluateContinentConquest;
     ubufferset(50,11);
     end;
   max:=0;
@@ -161,25 +161,25 @@ begin
   toterritory:=tmax;
 end;
 
-{ einsparung is now returned through a var parameter }
-procedure frontverkleinerung(t:integer; var einsp:integer);
-var b,verkl:integer;
+{ Border savings are returned through a var parameter. }
+procedure EvaluateFrontReduction(t:integer; var savings:integer);
+var b,reduction:integer;
 begin
-  verkl:=0;
+  reduction:=0;
   for b:=1 to 6 do
     begin
     if towner(tborder(t,b))=pme then
       begin
-      if tfrontscount(tborder(t,b))=1 then verkl:=verkl+1
+      if tfrontscount(tborder(t,b))=1 then reduction:=reduction+1
       end;
     end;
-  einsp:=verkl-1;
+  savings:=reduction-1;
 end;
 
 procedure Attack(var FromTerritory, ToTerritory: integer);
 var
-  T,EnemyT,EnemyA,c,pt,pa,et,ea,einsparung,bo,grenzarmeen: integer;
-  Ratio,MinRatio,kontopt: double;
+  T,EnemyT,EnemyA,c,pt,pa,et,ea,borderSavings,bo,borderArmies: integer;
+  Ratio,MinRatio,continentScore: double;
 begin
   ubufferset(50,1);
   ubufferset(49,11);
@@ -189,13 +189,13 @@ begin
     begin
     if cowner(c)=0 then
       begin
-      grenzarmeen:=0;
+      borderArmies:=0;
       for bo:=1 to 6 do
-        if tismine(cborder(c,bo)) then grenzarmeen:=grenzarmeen+tarmies(cborder(c,bo));
+        if tismine(cborder(c,bo)) then borderArmies:=borderArmies+tarmies(cborder(c,bo));
       canalysis(c,pt,pa,et,ea);
       if ea<1 then ea:=1;
-      kontopt:=1+(cbonus(c)/cborderscount(c))*((pa+grenzarmeen)/ea);
-      ubufferset(c,kontopt);
+      continentScore:=1+(cbonus(c)/cborderscount(c))*((pa+borderArmies)/ea);
+      ubufferset(c,continentScore);
       end
     else if cowner(c)=pme then ubufferset(c,1)
     else ubufferset(c,cbonus(c)*5);
@@ -212,11 +212,11 @@ begin
         toterritory:=Tfront(T,EnemyT);
         if toterritory<>-1 then
           begin
-          frontverkleinerung(toTerritory,einsparung);
-          einsparung:=einsparung+2; if einsparung<1 then einsparung:=1;
+          EvaluateFrontReduction(toTerritory,borderSavings);
+          borderSavings:=borderSavings+2; if borderSavings<1 then borderSavings:=1;
           if TArmies(ToTerritory)>0 then
             Ratio := (TArmies(T)/TArmies(ToTerritory)) *
-              UBufferGet(TContinent(ToTerritory)) * (einsparung+1)/2
+              UBufferGet(TContinent(ToTerritory)) * (borderSavings+1)/2
           else
             Ratio := 2147483647;
           if Ratio>MinRatio then FromTerritory:=T
@@ -256,7 +256,7 @@ end;
 
 procedure Fortification(var FromTerritory, ToTerritory, Armies: integer);
 var
-  T,B,MaxArmy,toterr: integer; grenznah:boolean;
+  T,B,MaxArmy,toterr: integer; nearFront:boolean;
 begin
   FromTerritory:=0;
   ToTerritory:=0;
@@ -267,17 +267,17 @@ begin
   for T:=1 to 42 do begin
     if TIsMine(T) and not TIsFront(T) then begin
 
-      grenznah:=false;
+      nearFront:=false;
       for b:=1 to tborderscount(t) do
         begin
         if tisfront(tborder(t,b)) then
           begin
-          grenznah:=true;
+          nearFront:=true;
           toterr:=tborder(t,b);
           end;
         end;
 
-      if (TArmies(T)>MaxArmy) and (grenznah)=true then begin
+      if (TArmies(T)>MaxArmy) and (nearFront)=true then begin
         MaxArmy := TArmies(T);
         FromTerritory := T;
         toterritory:=toterr;

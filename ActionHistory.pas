@@ -47,6 +47,7 @@ const
 
 type
   TActionEvent = array[1..ACTION_FIELD_COUNT] of Integer;
+  TActionEvents = array of TActionEvent;
 
 procedure BeginActionHistory(const Metadata: string);
 procedure RecordAction(const Event: TActionEvent);
@@ -54,6 +55,9 @@ procedure EndActionHistory(Turn, Winner, Status: Integer);
 function ActionCount: Integer;
 function ActionValue(Index, Field: Integer): Integer;
 procedure SaveActionHistory(Ini: TCustomIniFile);
+procedure SaveActionEvents(Ini: TCustomIniFile; const SavedEvents: TActionEvents;
+  const SavedGameID: string; SavedFromStart: Boolean);
+function ReadActionEvents(Ini: TCustomIniFile): TActionEvents;
 procedure LoadActionHistory(Ini: TCustomIniFile; const Metadata: string);
 procedure StartActionLog(const FileName: string; IncludeCurrentHistory: Boolean = True);
 procedure StopActionLog;
@@ -225,15 +229,27 @@ end;
 procedure SaveActionHistory(Ini: TCustomIniFile);
 var
   I: Integer;
+  CurrentEvents: TActionEvents;
+begin
+  SetLength(CurrentEvents, EventCount);
+  for I := 0 to EventCount - 1 do
+    CurrentEvents[I] := Events[I];
+  SaveActionEvents(Ini, CurrentEvents, GameID, HistoryFromStart);
+end;
+
+procedure SaveActionEvents(Ini: TCustomIniFile; const SavedEvents: TActionEvents;
+  const SavedGameID: string; SavedFromStart: Boolean);
+var
+  I: Integer;
   Obj: TJSONObject;
 begin
   Ini.EraseSection('ActionHistory');
   Ini.WriteInteger('ActionHistory', 'Version', 1);
-  Ini.WriteString('ActionHistory', 'GameID', GameID);
-  Ini.WriteBool('ActionHistory', 'FromStart', HistoryFromStart);
-  Ini.WriteInteger('ActionHistory', 'Count', EventCount);
-  for I := 1 to EventCount do begin
-    Obj := EventObject(Events[I - 1]);
+  Ini.WriteString('ActionHistory', 'GameID', SavedGameID);
+  Ini.WriteBool('ActionHistory', 'FromStart', SavedFromStart);
+  Ini.WriteInteger('ActionHistory', 'Count', Length(SavedEvents));
+  for I := 1 to Length(SavedEvents) do begin
+    Obj := EventObject(SavedEvents[I - 1]);
     try
       Ini.WriteString('ActionHistory', 'Event' + IntToStr(I), Obj.AsJSON);
     finally
@@ -242,14 +258,20 @@ begin
   end;
 end;
 
-procedure LoadActionHistory(Ini: TCustomIniFile; const Metadata: string);
+function ReadActionEvents(Ini: TCustomIniFile): TActionEvents;
 var
-  Loaded: array of TActionEvent;
-  Count, I, J: Integer;
+  Count, Version, I, J: Integer;
   Keys: TStringList;
   Data, Value: TJSONData;
 begin
-  Count := Ini.ReadInteger('ActionHistory', 'Count', 0);
+  Result := nil;
+  if not Ini.SectionExists('ActionHistory') then
+    Exit;
+  if not TryStrToInt(Ini.ReadString('ActionHistory', 'Version', ''), Version) or
+     (Version <> 1) then
+    raise EConvertError.Create('Unsupported saved action-history version');
+  if not TryStrToInt(Ini.ReadString('ActionHistory', 'Count', '0'), Count) then
+    raise EConvertError.Create('Invalid saved action-history count');
   Keys := TStringList.Create;
   try
     Ini.ReadSection('ActionHistory', Keys);
@@ -258,12 +280,14 @@ begin
   finally
     Keys.Free;
   end;
-  if Ini.SectionExists('ActionHistory') and
-     (Ini.ReadInteger('ActionHistory', 'Version', 0) <> 1) then
-    raise EConvertError.Create('Unsupported saved action-history version');
-  SetLength(Loaded, Count);
+  SetLength(Result, Count);
   for I := 1 to Count do begin
-    Data := GetJSON(Ini.ReadString('ActionHistory', 'Event' + IntToStr(I), ''));
+    try
+      Data := GetJSON(Ini.ReadString('ActionHistory', 'Event' + IntToStr(I), ''));
+    except
+      on E: EJSONParser do
+        raise EConvertError.CreateFmt('Invalid saved action %d: %s', [I, E.Message]);
+    end;
     try
       if not (Data is TJSONObject) then
         raise EConvertError.CreateFmt('Invalid saved action %d', [I]);
@@ -272,17 +296,25 @@ begin
         if (Value = nil) or (Value.JSONType <> jtNumber) then
           raise EConvertError.CreateFmt('Missing numeric field %s in action %d',
             [FieldNames[J], I]);
-        if not TryStrToInt(Value.AsJSON, Loaded[I - 1][J]) then
+        if not TryStrToInt(Value.AsJSON, Result[I - 1][J]) then
           raise EConvertError.CreateFmt('Invalid integer field %s in action %d',
             [FieldNames[J], I]);
       end;
-      ValidateEvent(Loaded[I - 1]);
+      ValidateEvent(Result[I - 1]);
     finally
       Data.Free;
     end;
   end;
+end;
+
+procedure LoadActionHistory(Ini: TCustomIniFile; const Metadata: string);
+var
+  Loaded: TActionEvents;
+  I: Integer;
+begin
+  Loaded := ReadActionEvents(Ini);
   Events := Loaded;
-  EventCount := Count;
+  EventCount := Length(Loaded);
   ParentGameID := Ini.ReadString('ActionHistory', 'GameID', '');
   HistoryFromStart := Ini.ReadBool('ActionHistory', 'FromStart', False);
   GameMetadata := Metadata;

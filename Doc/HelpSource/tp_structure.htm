@@ -10,12 +10,14 @@
 
 <h1>Program structure</h1>
 
-Begin each playable TRP with a comment containing <b>Program:</b>,
+For distributed playable TRPs, follow the repository convention: begin with
+a comment containing <b>Program:</b>,
 <b>Author:</b> and <b>Description:</b>, in that order. Put each label and its
 value on the same line; a longer description can continue on following lines.
 Place optional credits, AI disclaimers, version notes and history after the
 description. Preserve the original author credit when modifying a community
-player, and identify later modifications separately.
+player, and identify later modifications separately. This header is a
+documentation convention, not a compiler requirement.
 <p>
 Any TurboRisk program <u>must</u> contain five procedures with predefined name and
 parameters that are called by TurboRisk when the computer player is expected to take some
@@ -151,10 +153,9 @@ to TurboRsk its results. This is the typical program structure of a TRP program:
 </code>
 
 <p>
-The comment section at the beginning of the program is optional. However, if you plan to release your TRP
-to the public, you're kindly invited to write there all the information you want to share with the TurboRisk 
-users to explain how your TRP behaves. 
-In fact, a comment section delimited by <b>{</b> and <b>}</b> and placed at the very beginning of the program
+The compiler accepts a program without a header comment. For a public TRP,
+use the header convention above to explain its behavior and preserve credits.
+A comment section delimited by <b>{</b> and <b>}</b> and placed at the very beginning of the program
 will get shown to the user in the <a href="tr_options_players.htm">Program selection window</a>.
 <p>
 The <code>simple.trp</code> program is a very simple TRP included to provide a starting point for 

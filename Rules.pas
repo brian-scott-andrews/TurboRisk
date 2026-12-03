@@ -14,9 +14,9 @@ type
     tbsRules: TTabSheet;
     tbsCards: TTabSheet;
     tbsMove: TTabSheet;
-    optAssegnazione: TRadioGroup;
+    optAssignment: TRadioGroup;
     cmdOK: TBitBtn;
-    cmdAnnulla: TBitBtn;
+    btnCancel: TBitBtn;
     GroupBox1: TGroupBox;
     Label1: TLabel;
     txtArmIn2: TEdit;
@@ -36,8 +36,8 @@ type
     Label7: TLabel;
     Label8: TLabel;
     Label9: TLabel;
-    optUsoCarte: TRadioGroup;
-    panCostante: TGroupBox;
+    optCardUsage: TRadioGroup;
+    panConstant: TGroupBox;
     Label10: TLabel;
     txtSetArt: TEdit;
     txtSetInf: TEdit;
@@ -46,7 +46,7 @@ type
     Label11: TLabel;
     Label12: TLabel;
     Label13: TLabel;
-    panProgressivo: TGroupBox;
+    panProgressive: TGroupBox;
     Label14: TLabel;
     txtTrade1: TEdit;
     txtTrade2: TEdit;
@@ -65,14 +65,14 @@ type
     Label21: TLabel;
     Label22: TLabel;
     txtTradeInc: TEdit;
-    chkTrasfFinale: TCheckBox;
+    chkFinalMove: TCheckBox;
     txtMaxCardsHeld: TEdit;
     Label23: TLabel;
     chkTradeCaptured: TCheckBox;
     cmdResetRules: TBitBtn;
     procedure cmdOKClick(Sender: TObject);
     procedure FormShow(Sender: TObject);
-    procedure optUsoCarteClick(Sender: TObject);
+    procedure optCardUsageClick(Sender: TObject);
     procedure txtNumOnlyKeyPress(Sender: TObject; var Key: Char);
     procedure cmdResetRulesClick(Sender: TObject);
     procedure cmdCancel(Sender: TObject);
@@ -95,9 +95,9 @@ procedure TfRules.FormShow(Sender: TObject);
 begin
   // Copy global variables into controls
   if RAssignmentType=atRandom then
-    optAssegnazione.Itemindex := 1
+    optAssignment.Itemindex := 1
   else
-    optAssegnazione.Itemindex := 0;
+    optAssignment.Itemindex := 0;
   txtArmIn2.Text := IntToStr(RInitialArmies[2]);
   txtArmIn3.Text := IntToStr(RInitialArmies[3]);
   txtArmIn4.Text := IntToStr(RInitialArmies[4]);
@@ -108,10 +108,10 @@ begin
   txtArmIn9.Text := IntToStr(RInitialArmies[9]);
   txtArmIn10.Text := IntToStr(RInitialArmies[10]);
   if RCardsValueType=cvConstant then
-    optUsoCarte.Itemindex := 0
+    optCardUsage.Itemindex := 0
   else
-    optUsocarte.Itemindex := 1;
-  optUsoCarteClick(self);
+    optCardUsage.Itemindex := 1;
+  optCardUsageClick(self);
   txtSetArt.Text := IntToStr(RSetValue[csArt]);
   txtSetInf.Text := IntToStr(RSetValue[csInf]);
   txtSetCav.Text := IntToStr(RSetValue[csCav]);
@@ -127,7 +127,7 @@ begin
   txtTradeInc.Text := IntToStr(RValueInc);
   txtMaxCardsHeld.Text := IntToStr(RMaxHeldCards);
   chkTradeCaptured.Checked := RImmediateTrade;
-  chkTrasfFinale.Checked := RFinalMove;
+  chkFinalMove.Checked := RFinalMove;
 end;
 
 procedure TfRules.cmdOKClick(Sender: TObject);
@@ -161,7 +161,7 @@ begin
   if not IsOk(txtArmIn8,MyStrToInt(txtArmIn8.Text)>=6,0) then exit;
   if not IsOk(txtArmIn9,MyStrToInt(txtArmIn9.Text)>=5,0) then exit;
   if not IsOk(txtArmIn10,MyStrToInt(txtArmIn10.Text)>=5,0) then exit;
-  if optUsoCarte.Itemindex = 0 then begin
+  if optCardUsage.Itemindex = 0 then begin
     if not IsOk(txtSetArt,MyStrToInt(txtSetArt.Text)>=0,1) then exit;
     if not IsOk(txtSetInf,MyStrToInt(txtSetInf.Text)>=0,1) then exit;
     if not IsOk(txtSetCav,MyStrToInt(txtSetCav.Text)>=0,1) then exit;
@@ -180,7 +180,7 @@ begin
   if not IsOk(txtMaxCardsHeld,MyStrToInt(txtMaxCardsHeld.Text)>=4,1) then exit;
 
   // Copy controls into global variables
-  if optAssegnazione.Itemindex = 1 then begin
+  if optAssignment.Itemindex = 1 then begin
     RAssignmentType := atRandom
   end else begin
     RAssignmentType := atTurns;
@@ -194,7 +194,7 @@ begin
   RInitialArmies[8] := MyStrToInt(txtArmIn8.Text);
   RInitialArmies[9] := MyStrToInt(txtArmIn9.Text);
   RInitialArmies[10] := MyStrToInt(txtArmIn10.Text);
-  if optUsoCarte.Itemindex = 0 then begin
+  if optCardUsage.Itemindex = 0 then begin
     RCardsValueType := cvConstant;
   end else begin
     RCardsValueType := cvProgressive;
@@ -214,31 +214,31 @@ begin
   RValueInc := MyStrToInt(txtTradeInc.Text);
   RMaxHeldCards := MyStrToInt(txtMaxCardsHeld.Text);
   RImmediateTrade := chkTradeCaptured.Checked;
-  RFinalMove := chkTrasfFinale.Checked;
+  RFinalMove := chkFinalMove.Checked;
 
   ModalResult := mrOK;
 
 end;
 
-procedure TfRules.optUsoCarteClick(Sender: TObject);
+procedure TfRules.optCardUsageClick(Sender: TObject);
 var
   i: integer;
 begin
-  if optUsocarte.ItemIndex=0 then begin
-    with panProgressivo do begin
+  if optCardUsage.ItemIndex=0 then begin
+    with panProgressive do begin
       Enabled := false;
       for i:=0 to ControlCount-1 do Controls[i].Enabled := false;
     end;
-    with panCostante do begin
+    with panConstant do begin
       Enabled := true;
       for i:=0 to ControlCount-1 do Controls[i].Enabled := true;
     end;
   end else begin
-    with panCostante do begin
+    with panConstant do begin
       Enabled := false;
       for i:=0 to ControlCount-1 do Controls[i].Enabled := false;
     end;
-    with panProgressivo do begin
+    with panProgressive do begin
       Enabled := true;
       for i:=0 to ControlCount-1 do Controls[i].Enabled := true;
     end;
@@ -255,7 +255,7 @@ end;
 procedure TfRules.cmdResetRulesClick(Sender: TObject);
 begin
   if MessageDlg('Would you like to reset the rules to their default values?',mtConfirmation, [mbYes,mbNo], 0)<>mrYes then exit;
-  optAssegnazione.ItemIndex := 0;
+  optAssignment.ItemIndex := 0;
   txtArmIn2.Text := '40';
   txtArmIn3.Text := '35';
   txtArmIn4.Text := '30';
@@ -274,10 +274,10 @@ begin
   txtTrade7.Text := '20';
   txtTrade8.Text := '25';
   txtTradeInc.Text := '5';
-  optUsoCarte.ItemIndex := 1;
+  optCardUsage.ItemIndex := 1;
   txtMaxCardsHeld.Text := '5';
   chkTradeCaptured.Checked := true;
-  chkTrasfFinale.Checked := true;
+  chkFinalMove.Checked := true;
 end;
 
 procedure TfRules.cmdCancel(Sender: TObject);

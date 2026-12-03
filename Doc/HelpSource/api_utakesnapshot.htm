@@ -36,7 +36,11 @@ The message M is included in the snapshot file.
 <p>
 Snapshots can be loaded into the <a href="tp_trcomp_run.htm">TRComp context</a> to analyze a particular situation.
 <p>
-When invoked from TRComp, UTakeSnapshot does not create a file, but just shows a modal window with message M.
+When invoked from the current TRComp, UTakeSnapshot also writes a TRD file and
+reports its path in the results. Original TRComp instead displayed a message
+without writing a snapshot.
+If a snapshot with the same timestamp already exists, a numbered suffix is
+added rather than overwriting it.
 <p>
 <u>UTakeSnapshot is intended as a debug tool and should not be used in TRPs to be released in the public domain.</u>
 </body>

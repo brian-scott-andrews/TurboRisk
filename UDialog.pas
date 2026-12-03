@@ -64,6 +64,8 @@ procedure TfUDialog.FormShow(Sender: TObject);
 var
   sBtn: string;
 begin
+  ClientWidth := cmdB5.Left + cmdB5.Width + 8;
+  ClientHeight := cmdB5.Top + cmdB5.Height + 8;
   lblMsg.Caption := sMsg;
   sBtn := SplitStr(sButtons,';');
   cmdB1.Visible := sBtn>'';

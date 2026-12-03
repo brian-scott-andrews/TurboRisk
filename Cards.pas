@@ -24,7 +24,7 @@ type
     bReady: boolean;
     iPBenefit,
     iPInf, iPCav, iPArt, iPJok: integer;
-    function PreparaForm: boolean;
+    function PrepareForm: boolean;
   public
     { Public declarations }
   end;
@@ -33,13 +33,13 @@ var
   fCards: TfCards;
 
 // Assign a new card to the current player
-procedure PescaCarta;
+procedure DrawCard;
 
 // Check the validity and value of a card combination
-function TestCombinazione(iInf, iCav, iArt, iJok: integer): integer;
+function EvaluateCardCombination(iInf, iCav, iArt, iJok: integer): integer;
 
 // Evaluate the best combination for the current player
-function CercaCombinazioneMigliore(var iInf, iCav, iArt, iJok: integer): boolean;
+function FindBestCardCombination(var iInf, iCav, iArt, iJok: integer): boolean;
 
 implementation
 
@@ -49,7 +49,7 @@ uses Globals, Stats, ActionHistory;
 
 procedure TfCards.FormShow(Sender: TObject);
 begin
-  PreparaForm;
+  PrepareForm;
   UpdateGridPos;
 end;
 
@@ -68,7 +68,7 @@ begin
         else if Items[i]='Joker' then inc(iPJok);
       end;
     end;
-    iPBenefit := TestCombinazione(iPInf, iPCav, iPArt, iPJok);
+    iPBenefit := EvaluateCardCombination(iPInf, iPCav, iPArt, iPJok);
     if iPBenefit<=0 then begin
       cmdTrade.Enabled := false;
       panArmies.Caption := '';
@@ -91,17 +91,17 @@ begin
       inc(NewArmy,iPBenefit);
       dec(Cards[caInf],iPInf); dec(Cards[caCav],iPCav);
       dec(Cards[caArt],iPArt); dec(Cards[caJok],iPJok);
-      inc(NScambi);
+      inc(CardTrades);
       RecordGameAction(AK_CARD_TRADE, iTurn, 0, 0, 0, iPBenefit);
       UpdateStats;
     end;
     // Exit when there are no more combinations in semi-automatic mode
-    if not PreparaForm and (CardsHandling=chSmart) then
+    if not PrepareForm and (CardsHandling=chSmart) then
       ModalResult := mrOK;
   end;
 end;
 
-function TfCards.PreparaForm: boolean;
+function TfCards.PrepareForm: boolean;
 var
   i,
   iInf, iCav, iArt, iJok: integer;
@@ -109,7 +109,7 @@ begin
   bReady := false;
   with arPlayer[iTurn], lstCards do begin
     // Find the combination to offer by default
-    Result := CercaCombinazioneMigliore(iInf, iCav, iArt, iJok);
+    Result := FindBestCardCombination(iInf, iCav, iArt, iJok);
     // Load the card list
     Items.Clear;
     for i:=1 to Cards[caInf] do begin
@@ -147,7 +147,7 @@ begin
 end;
 
 // Assign a new card to the current player
-procedure PescaCarta;
+procedure DrawCard;
 begin
   with arPlayer[iTurn] do begin
     case Random(44)+1 of
@@ -160,7 +160,7 @@ begin
 end;
 
 // Check the validity and value of a card combination
-function TestCombinazione(iInf, iCav, iArt, iJok: integer): integer;
+function EvaluateCardCombination(iInf, iCav, iArt, iJok: integer): integer;
 begin
   Result := -1;  // Invalid combination
   if iInf+iCav+iArt+iJok<>3 then exit;
@@ -195,23 +195,23 @@ begin
       Result := 0;
     end;
     if (Result > 0) and (RCardsValueType = cvProgressive) then begin
-      if NScambi<8 then
-        Result := RTradeValue[NScambi+1]
+      if CardTrades<8 then
+        Result := RTradeValue[CardTrades+1]
       else
-        Result := RTradeValue[8] + (NScambi-7) * RValueInc;
+        Result := RTradeValue[8] + (CardTrades-7) * RValueInc;
     end;
   end;
 end;
 
 // Evaluate the best combination for the current player
-function CercaCombinazioneMigliore(var iInf, iCav, iArt, iJok: integer): boolean;
+function FindBestCardCombination(var iInf, iCav, iArt, iJok: integer): boolean;
 var
   iMaxBenefit: integer;
-  procedure Valuta(iInf2, iCav2, iArt2, iJok2: integer);
+  procedure EvaluateCombination(iInf2, iCav2, iArt2, iJok2: integer);
   var
     iBenefit: integer;
   begin
-    iBenefit := TestCombinazione(iInf2, iCav2, iArt2, iJok2);
+    iBenefit := EvaluateCardCombination(iInf2, iCav2, iArt2, iJok2);
     if iBenefit>iMaxBenefit then begin
       iInf := iInf2; iCav := iCav2;
       iArt := iArt2; iJok := iJok2;
@@ -221,20 +221,20 @@ var
 begin
   iInf:=0; iCav:=0; iArt:=0; iJok:=0;
   iMaxBenefit := 0;
-  Valuta(1,1,1,0);
-  Valuta(1,1,0,1);
-  Valuta(1,0,1,1);
-  Valuta(0,1,1,1);
-  Valuta(1,0,0,2);
-  Valuta(0,1,0,2);
-  Valuta(0,0,1,2);
-  Valuta(0,0,0,3);
-  Valuta(3,0,0,0);
-  Valuta(0,3,0,0);
-  Valuta(0,0,3,0);
-  Valuta(2,0,0,1);
-  Valuta(0,2,0,1);
-  Valuta(0,0,2,1);
+  EvaluateCombination(1,1,1,0);
+  EvaluateCombination(1,1,0,1);
+  EvaluateCombination(1,0,1,1);
+  EvaluateCombination(0,1,1,1);
+  EvaluateCombination(1,0,0,2);
+  EvaluateCombination(0,1,0,2);
+  EvaluateCombination(0,0,1,2);
+  EvaluateCombination(0,0,0,3);
+  EvaluateCombination(3,0,0,0);
+  EvaluateCombination(0,3,0,0);
+  EvaluateCombination(0,0,3,0);
+  EvaluateCombination(2,0,0,1);
+  EvaluateCombination(0,2,0,1);
+  EvaluateCombination(0,0,2,1);
   Result := (iMaxBenefit>0);
 end;
 

@@ -11,18 +11,18 @@ uses
 type
   TfPlayers = class(TForm)
     txtName: TEdit;
-    optTipo: TRadioGroup;
+    optPlayerType: TRadioGroup;
     lblName: TLabel;
     Label3: TLabel;
     cmdOK: TBitBtn;
-    optCarte: TRadioGroup;
+    optCards: TRadioGroup;
     chkLog: TCheckBox;
     cboPrgFile: TEdit;
     cboPrgFileSelect: TButton;
     cboColor: TColorBox;
     BitBtn1: TBitBtn;
     procedure FormShow(Sender: TObject);
-    procedure optTipoClick(Sender: TObject);
+    procedure optPlayerTypeClick(Sender: TObject);
     procedure cboPrgFileCustomDlg(Sender: TObject);
     procedure cboColorChange(Sender: TObject);
     procedure cmdOKClick(Sender: TObject);
@@ -44,7 +44,7 @@ uses Globals, Stats, Programs;
 
 procedure TfPlayers.FormShow(Sender: TObject);
 begin
-  optTipoClick(Sender);
+  optPlayerTypeClick(Sender);
 end;
 
 procedure TfPlayers.cboColorChange(Sender: TObject);
@@ -55,22 +55,22 @@ begin
     cboColor.Selected := clCream;
 end;
 
-procedure TfPlayers.optTipoClick(Sender: TObject);
+procedure TfPlayers.optPlayerTypeClick(Sender: TObject);
 begin
-  case optTipo.ItemIndex of
+  case optPlayerType.ItemIndex of
     0: begin
         cboPrgFile.Visible := false;
         cboPrgFileSelect.Visible := false;
         txtName.Visible := true;
         lblName.Caption := 'Name';
-        optCarte.Enabled := true;
+        optCards.Enabled := true;
       end;
     1: begin
         cboPrgFile.Visible := true;
         cboPrgFileSelect.Visible := true;
         txtName.Visible := false;
         lblName.Caption := 'Program';
-        optCarte.Enabled := false;
+        optCards.Enabled := false;
       end;
   end;
 end;
@@ -83,7 +83,7 @@ end;
 
 procedure TfPlayers.cmdOKClick(Sender: TObject);
 begin
-  if (optTipo.ItemIndex = 1) and (trim(cboPrgFile.Text) = '') then begin
+  if (optPlayerType.ItemIndex = 1) and (trim(cboPrgFile.Text) = '') then begin
     MessageDlg('Specify a program.', mtError, [mbOK], 0);
     cboPrgFile.SetFocus;
     ModalResult := mrNone;

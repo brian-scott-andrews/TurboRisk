@@ -29,9 +29,9 @@ $pairs = @{}
 $players = @{}
 foreach ($size in 2..10) {
   $pairs[$size] = @{}
-  $players[$size] = @{}
+  $players[$size] = [ordered]@{}
   foreach ($bot in $bots) {
-    $players[$size][$bot] = @{completed=0;timeouts=0;turnLimits=0;wins=0;losses=0;ties=0;limitedLosses=0}
+    $players[$size][$bot] = [ordered]@{completed=0;timeouts=0;turnLimits=0;wins=0;losses=0;ties=0;limitedLosses=0}
   }
 }
 
@@ -123,7 +123,7 @@ foreach ($line in [IO.File]::ReadAllLines((Resolve-Path $MasterResults).Path)) {
   }
 }
 
-$data = @{}
+$data = [ordered]@{}
 foreach ($size in 2..10) {
   $rows = New-Object 'System.Collections.Generic.List[object]'
   $averages = New-Object 'System.Collections.Generic.List[double]'
@@ -161,7 +161,7 @@ foreach ($size in 2..10) {
     $rows.Add($row.ToArray())
     $averages.Add($(if ($count) { [Math]::Round($sum/$count,6) } else { 0.5 }))
   }
-  $data["$size"] = @{bots=$bots;cells=$rows.ToArray();avg=$averages.ToArray();playerStats=$players[$size]}
+  $data["$size"] = [ordered]@{bots=$bots;cells=$rows.ToArray();avg=$averages.ToArray();playerStats=$players[$size]}
   Write-Output ("{0} players: {1}/{2} matchups with results." -f $size,$pairs[$size].Count,($bots.Count*($bots.Count-1)/2))
 }
 $html = [IO.File]::ReadAllText((Resolve-Path $MatrixPath).Path)

@@ -1,0 +1,597 @@
+{
+  CounterVexer v0.2
+  Author: Brian Andrews, with AI assistance
+  Date: 2026-12-02
+
+  A conservative TurboRisk player designed as a reliable benchmark opponent
+  for Vexer.  Version 0.2 intentionally does NOT attempt speculative player
+  eliminations.  Its multiplayer policy is:
+
+    1. Place on a useful border, not merely the largest stack.
+    2. Prefer a cheap continent break when one is immediately available.
+    3. Otherwise take one low-risk territory for a card.
+    4. Stop attacking as soon as one territory has been conquered.
+    5. Preserve mobile armies and avoid highly exposed destinations.
+
+  In a two-player game the one-card stop rule is disabled.  The player applies
+  direct pressure using a separate endgame scoring function.
+
+  This source uses only interface calls found in Vexer.
+}
+
+const
+  CVVersion = 2;
+
+  { Persistent state.  These high buffer numbers avoid Vexer's documented
+    internal buffer range when both players are loaded in the same game. }
+  BufConqueredThisTurn = 201;
+  BufLastConquered     = 202;
+  BufAttackCount       = 203;
+  BufTurnCount         = 204;
+
+  { Behavioral constants.  Keep these centralized for simulation tuning. }
+  MinRoutineMargin     = 3;
+  MinEndgameMargin     = 2;
+  MaxRoutineEnemy      = 12;
+  MaxDenialEnemy       = 15;
+  MaxAttacksPerTurn    = 42;
+
+var
+  MyArmiesSorted: array of integer;
+
+function BG(X: integer): integer;
+begin
+  Result := trunc(UBufferGet(X));
+end;
+
+procedure BS(X, Y: integer);
+begin
+  UBufferSet(X, Y);
+end;
+
+function CardStrength(P: integer): integer;
+begin
+  Result := 0;
+  if PCardCount(P) >= 3 then begin
+    if SCardsBasedOnCombo then
+      Result := (PCardCount(P) div 3) * 6
+    else
+      Result := trunc(double(PCardCount(P)) / 3.0 *
+                      double(PCardTurnInValue(P)));
+  end;
+end;
+
+function EffectiveStrength(P: integer): integer;
+begin
+  Result := PArmiesCount(P) + PNewArmies(P) + CardStrength(P);
+end;
+
+function MobileArmies(P: integer): integer;
+begin
+  Result := PArmiesCount(P) - PTerritoriesCount(P) + PNewArmies(P);
+end;
+
+function StrongestEnemy: integer;
+var
+  P, BestP, BestValue: integer;
+begin
+  BestP := 0;
+  BestValue := -1;
+  for P := 1 to 10 do begin
+    if PAlive(P) and (P <> PMe) then begin
+      if EffectiveStrength(P) > BestValue then begin
+        BestValue := EffectiveStrength(P);
+        BestP := P;
+      end;
+    end;
+  end;
+  Result := BestP;
+end;
+
+function WeakestEnemy: integer;
+var
+  P, BestP, BestValue: integer;
+begin
+  BestP := 0;
+  BestValue := 2000000000;
+  for P := 1 to 10 do begin
+    if PAlive(P) and (P <> PMe) then begin
+      if EffectiveStrength(P) < BestValue then begin
+        BestValue := EffectiveStrength(P);
+        BestP := P;
+      end;
+    end;
+  end;
+  Result := BestP;
+end;
+
+function SurvivalReserve: integer;
+var
+  W, Reserve: integer;
+begin
+  Reserve := 6 + (2 * SAlivePlayersCount);
+
+  { Cards make us a more valuable elimination target. }
+  Reserve := Reserve + CardStrength(PMe);
+
+  W := WeakestEnemy;
+  if W > 0 then begin
+    if EffectiveStrength(PMe) <= EffectiveStrength(W) + 10 then
+      Reserve := Reserve + 8;
+  end;
+
+  if SAlivePlayersCount <= 3 then Reserve := Reserve + 6;
+  Result := Reserve;
+end;
+
+function IsBorderTerritory(T: integer): boolean;
+var
+  B, BT: integer;
+begin
+  Result := False;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then Result := True;
+  end;
+end;
+
+function FriendlyNeighbors(T: integer): integer;
+var
+  B, BT: integer;
+begin
+  Result := 0;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if TIsMine(BT) then Result := Result + 1;
+  end;
+end;
+
+function AdjacentEnemyArmies(T: integer): integer;
+var
+  B, BT: integer;
+begin
+  Result := 0;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then Result := Result + TArmies(BT);
+  end;
+end;
+
+function LargestAdjacentEnemy(T: integer): integer;
+var
+  B, BT, Best: integer;
+begin
+  Best := 0;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then begin
+      if TArmies(BT) > Best then Best := TArmies(BT);
+    end;
+  end;
+  Result := Best;
+end;
+
+function HostileOwnerCount(T: integer): integer;
+var
+  Seen: array of integer;
+  B, BT, P, Count: integer;
+begin
+  SetArrayLength(Seen, 11);
+  for P := 1 to 10 do Seen[P] := 0;
+  Count := 0;
+
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then begin
+      P := TOwner(BT);
+      if (P > 0) and (Seen[P] = 0) then begin
+        Seen[P] := 1;
+        Count := Count + 1;
+      end;
+    end;
+  end;
+  Result := Count;
+end;
+
+function WeakestAdjacentEnemy(T: integer; var EnemyT, EnemyA: integer): boolean;
+var
+  B, BT: integer;
+begin
+  EnemyT := 0;
+  EnemyA := 2000000000;
+  for B := 1 to TBordersCount(T) do begin
+    BT := TBorder(T, B);
+    if not TIsMine(BT) then begin
+      if TArmies(BT) < EnemyA then begin
+        EnemyA := TArmies(BT);
+        EnemyT := BT;
+      end;
+    end;
+  end;
+  Result := EnemyT > 0;
+end;
+
+procedure SortMyArmies;
+var
+  T, X, Y, Count, Temp: integer;
+begin
+  SetArrayLength(MyArmiesSorted, 43);
+  for T := 1 to 42 do MyArmiesSorted[T] := 0;
+
+  Count := 0;
+  for T := 1 to 42 do begin
+    if TIsMine(T) then begin
+      Count := Count + 1;
+      MyArmiesSorted[Count] := T;
+    end;
+  end;
+
+  for X := 1 to Count - 1 do begin
+    for Y := X + 1 to Count do begin
+      if TArmies(MyArmiesSorted[Y]) > TArmies(MyArmiesSorted[X]) then begin
+        Temp := MyArmiesSorted[X];
+        MyArmiesSorted[X] := MyArmiesSorted[Y];
+        MyArmiesSorted[Y] := Temp;
+      end;
+    end;
+  end;
+end;
+
+function WouldPreserveReserve(EnemyArmies: integer): boolean;
+begin
+  Result := MobileArmies(PMe) - EnemyArmies >= SurvivalReserve;
+end;
+
+function DestinationExposure(T: integer): integer;
+begin
+  { Lower is better.  Multiple hostile owners are particularly dangerous
+    because several opponents may attack the new territory before our turn. }
+  Result := LargestAdjacentEnemy(T) * 4
+          + AdjacentEnemyArmies(T)
+          + HostileOwnerCount(T) * 6
+          - FriendlyNeighbors(T) * 5;
+end;
+
+function IsCompletedEnemyContinentTerritory(T: integer): boolean;
+var
+  C, P: integer;
+begin
+  Result := False;
+  C := TContinent(T);
+  P := TOwner(T);
+  if (C > 0) and (P > 0) and (P <> PMe) then begin
+    if COwner(C) = P then Result := True;
+  end;
+end;
+
+function BestContinentBreak(var FT, TT: integer): boolean;
+var
+  T, B, BT, Score, BestScore, Margin: integer;
+begin
+  FT := 0;
+  TT := 0;
+  BestScore := -2000000000;
+
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (TArmies(T) > 2) then begin
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if IsCompletedEnemyContinentTerritory(BT) then begin
+          Margin := TArmies(T) - TArmies(BT);
+          if (Margin >= MinRoutineMargin) and
+             (TArmies(BT) <= MaxDenialEnemy) and
+             WouldPreserveReserve(TArmies(BT)) then begin
+            Score := 100;
+            Score := Score + Margin * 5;
+            Score := Score - DestinationExposure(BT);
+            Score := Score - TArmies(BT) * 4;
+            if Score > BestScore then begin
+              BestScore := Score;
+              FT := T;
+              TT := BT;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  Result := FT > 0;
+end;
+
+function BestRoutineAttack(var FT, TT: integer): boolean;
+var
+  T, B, BT, Score, BestScore, Margin, StrongP, WeakP: integer;
+begin
+  FT := 0;
+  TT := 0;
+  BestScore := -2000000000;
+  StrongP := StrongestEnemy;
+  WeakP := WeakestEnemy;
+
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (TArmies(T) > 2) then begin
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if not TIsMine(BT) then begin
+          Margin := TArmies(T) - TArmies(BT);
+          if (Margin >= MinRoutineMargin) and
+             (TArmies(BT) <= MaxRoutineEnemy) and
+             WouldPreserveReserve(TArmies(BT)) then begin
+
+            Score := Margin * 8;
+            Score := Score - TArmies(BT) * 5;
+            Score := Score - DestinationExposure(BT);
+            Score := Score + FriendlyNeighbors(BT) * 4;
+
+            { Prefer clipping the strongest player.  Avoid softening the weakest
+              player for Vexer unless this is the only inexpensive card attack. }
+            if TOwner(BT) = StrongP then Score := Score + 12;
+            if TOwner(BT) = WeakP then Score := Score - 12;
+
+            { Entering South America from another continent often creates an
+              exposed dead-end stack. }
+            if (TContinent(BT) = 2) and (TContinent(T) <> 2) then
+              Score := Score - 15;
+
+            if Score > BestScore then begin
+              BestScore := Score;
+              FT := T;
+              TT := BT;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  Result := (FT > 0) and (BestScore > -10);
+end;
+
+function BestEndgameAttack(var FT, TT: integer): boolean;
+var
+  T, B, BT, Score, BestScore, Margin, C: integer;
+begin
+  FT := 0;
+  TT := 0;
+  BestScore := -2000000000;
+
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (TArmies(T) > 2) then begin
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if not TIsMine(BT) then begin
+          Margin := TArmies(T) - TArmies(BT);
+          if Margin >= MinEndgameMargin then begin
+            Score := Margin * 10;
+            Score := Score - TArmies(BT) * 3;
+            Score := Score - DestinationExposure(BT);
+            Score := Score + FriendlyNeighbors(BT) * 4;
+
+            C := TContinent(BT);
+            if (C > 0) and (COwner(C) = TOwner(BT)) then Score := Score + 30;
+
+            { Prefer attacks that leave enough armies to continue. }
+            if Margin >= 5 then Score := Score + 10;
+
+            if Score > BestScore then begin
+              BestScore := Score;
+              FT := T;
+              TT := BT;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  Result := FT > 0;
+end;
+
+procedure Assignment(var ToTerritory: integer);
+var
+  T, B, BT, Score, BestScore, Friendly, Neutral: integer;
+begin
+  ToTerritory := 0;
+  BestScore := -2000000000;
+
+  for T := 1 to 42 do begin
+    if TOwner(T) = 0 then begin
+      Friendly := 0;
+      Neutral := 0;
+      for B := 1 to TBordersCount(T) do begin
+        BT := TBorder(T, B);
+        if TIsMine(BT) then Friendly := Friendly + 1;
+        if TOwner(BT) = 0 then Neutral := Neutral + 1;
+      end;
+
+      { Build compact positions and avoid high-degree exposed territories. }
+      Score := Friendly * 12 + Neutral * 2 - TBordersCount(T) * 2;
+      if Score > BestScore then begin
+        BestScore := Score;
+        ToTerritory := T;
+      end;
+    end;
+  end;
+end;
+
+procedure Placement(var ToTerritory: integer);
+var
+  T, EnemyT, EnemyA, Score, BestScore, Need, StrongP: integer;
+begin
+  { Placement occurs before attack, so clearing the conquest flag here starts
+    a new turn.  Repeated placement callbacks before attack are harmless. }
+  BS(BufConqueredThisTurn, 0);
+  BS(BufAttackCount, 0);
+
+  ToTerritory := 0;
+  BestScore := -2000000000;
+  StrongP := StrongestEnemy;
+  SortMyArmies;
+
+  for T := 1 to 42 do begin
+    if TIsMine(T) then begin
+      Score := 0;
+
+      if IsBorderTerritory(T) then begin
+        Score := Score + 20;
+        Score := Score + FriendlyNeighbors(T) * 3;
+        Score := Score - HostileOwnerCount(T) * 2;
+
+        if WeakestAdjacentEnemy(T, EnemyT, EnemyA) then begin
+          Need := EnemyA + MinRoutineMargin - TArmies(T);
+          if Need > 0 then Score := Score + 25 - Need * 2
+                      else Score := Score + 8;
+
+          if TOwner(EnemyT) = StrongP then Score := Score + 8;
+          if IsCompletedEnemyContinentTerritory(EnemyT) then Score := Score + 18;
+        end;
+
+        { Defend against the largest immediate adjacent stack. }
+        Need := LargestAdjacentEnemy(T) + 2 - TArmies(T);
+        if Need > 0 then Score := Score + Need * 4;
+      end else begin
+        Score := Score - 20;
+      end;
+
+      { Existing size is only a tie-breaker, not the primary placement rule. }
+      Score := Score + TArmies(T) div 5;
+
+      if Score > BestScore then begin
+        BestScore := Score;
+        ToTerritory := T;
+      end;
+    end;
+  end;
+
+  { Fallback for unusual maps or initialization states. }
+  if ToTerritory = 0 then begin
+    for T := 1 to 42 do begin
+      if TIsMine(T) and (ToTerritory = 0) then ToTerritory := T;
+    end;
+  end;
+end;
+
+procedure Attack(var FromTerritory, ToTerritory: integer);
+var
+  FT, TT: integer;
+begin
+  FromTerritory := 0;
+  ToTerritory := 0;
+
+  if BG(BufAttackCount) >= MaxAttacksPerTurn then exit;
+
+  if SAlivePlayersCount > 2 then begin
+    { Core v0.2 rule: after one conquest, stop.  We intentionally do not make
+      speculative elimination attempts in multiplayer. }
+    if BG(BufConqueredThisTurn) > 0 then exit;
+
+    if BestContinentBreak(FT, TT) then begin
+      FromTerritory := FT;
+      ToTerritory := TT;
+    end else if BestRoutineAttack(FT, TT) then begin
+      FromTerritory := FT;
+      ToTerritory := TT;
+    end;
+  end else begin
+    { Two-player endgame: cards are irrelevant to target selection and the
+      one-conquest stop rule is disabled. }
+    if BestEndgameAttack(FT, TT) then begin
+      FromTerritory := FT;
+      ToTerritory := TT;
+    end;
+  end;
+
+  if FromTerritory > 0 then
+    BS(BufAttackCount, BG(BufAttackCount) + 1);
+end;
+
+procedure Occupation(FromTerritory, ToTerritory: integer; var Armies: integer);
+var
+  Available, FromLargest, ToLargest, FromNeed, ToNeed, MoveMaximum: integer;
+begin
+  BS(BufConqueredThisTurn, 1);
+  BS(BufLastConquered, ToTerritory);
+
+  Available := TArmies(FromTerritory) - 1;
+  if Available < 0 then Available := 0;
+
+  FromLargest := LargestAdjacentEnemy(FromTerritory);
+  ToLargest := LargestAdjacentEnemy(ToTerritory);
+
+  { Use the largest adjacent hostile stack instead of summing every hostile
+    army around the territory. }
+  FromNeed := FromLargest + 2;
+  ToNeed := ToLargest + 2;
+
+  if FromLargest = 0 then begin
+    Armies := Available;
+  end else if ToLargest = 0 then begin
+    Armies := 1;
+  end else begin
+    MoveMaximum := TArmies(FromTerritory) - FromNeed;
+    Armies := ToNeed;
+    if Armies > MoveMaximum then Armies := MoveMaximum;
+    if Armies < 1 then Armies := 1;
+  end;
+
+  if SAlivePlayersCount = 2 then begin
+    { In the endgame, bias armies forward so the attack can continue. }
+    if (ToLargest > 0) and (Available > Armies) then begin
+      if Available - 1 > Armies then Armies := Available - 1;
+    end;
+  end;
+
+  if Armies > Available then Armies := Available;
+  if Armies < 0 then Armies := 0;
+end;
+
+procedure Fortification(var FromTerritory, ToTerritory, Armies: integer);
+var
+  T, B, BT, Score, BestScore, SourceNeed, Movable: integer;
+begin
+  FromTerritory := 0;
+  ToTerritory := 0;
+  Armies := 0;
+  BestScore := -2000000000;
+
+  { Select one legal adjacent movement that improves army usefulness. }
+  for T := 1 to 42 do begin
+    if TIsMine(T) and (TArmies(T) > 1) then begin
+      SourceNeed := LargestAdjacentEnemy(T) + 2;
+      if not IsBorderTerritory(T) then SourceNeed := 1;
+      Movable := TArmies(T) - SourceNeed;
+
+      if Movable > 0 then begin
+        for B := 1 to TBordersCount(T) do begin
+          BT := TBorder(T, B);
+          if TIsMine(BT) then begin
+            Score := 0;
+            if IsBorderTerritory(BT) then Score := Score + 30;
+            Score := Score + LargestAdjacentEnemy(BT) * 5;
+            Score := Score + HostileOwnerCount(BT) * 4;
+            Score := Score - TArmies(BT) div 3;
+
+            { Moving from an interior territory is especially valuable. }
+            if not IsBorderTerritory(T) then Score := Score + 20;
+
+            if Score > BestScore then begin
+              BestScore := Score;
+              FromTerritory := T;
+              ToTerritory := BT;
+              Armies := Movable;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+
+  BS(BufTurnCount, BG(BufTurnCount) + 1);
+  BS(BufConqueredThisTurn, 0);
+  BS(BufAttackCount, 0);
+end;
+
+begin
+  { No one-time initialization is required. }
+end.

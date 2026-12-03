@@ -7,7 +7,8 @@ by the game; benchmark aliases are separately bundled under `players\`.
 copied from `doomstack-before-opt.trp`. To test other old versions, copy them
 into `players\` under a different file name.
 
-Historical snapshots retain their original headers unchanged, including old names
+Except for the CounterVexer attribution update noted below, historical snapshots
+retain their original headers unchanged, including old names
 and descriptions that may not distinguish strategy inspiration from code
 adaptation. For Doomstack and its Challenger baseline, the Brainless IV and
 Vexer references credit strategy concepts, not copied source code. Actuary's
@@ -15,8 +16,8 @@ Doomstack reference likewise credits stack and consolidation ideas. The tables
 below and the Brainless version notes identify the actual variant; a snapshot
 named `current` means current when archived, not necessarily today's player.
 See the bundled scripts and the help's TRP Bot Strategies topic for clarified
-current descriptions. Historical snapshots are left intact to preserve hashes
-and benchmark provenance.
+current descriptions. Other historical snapshots are left intact to preserve
+hashes and benchmark provenance.
 
 ## Actuary (exact dice-odds bot, 2026-10-23)
 
@@ -81,6 +82,24 @@ sites remain commented out. The original strategy and the Boolean results of
 It is archived outside `players\` and is not included in routine tournaments.
 Copy it into `players\vexerlog.trp` only when explicitly choosing to use the
 logging variant. Normal bundled Vexer remains quiet.
+
+## CounterVexer supplied versions
+
+The supplied v0.1 and v0.2 snapshots are in `countervexer\`, outside the
+bundled players. Their headers were updated with author and date information on
+2026-12-02; the original supplied-file hashes are recorded below. Renamed playable copies are
+`players\spoilsguard.trp` and `players\redoubt.trp`; the separately supplied
+current script became `players\backfield.trp` after safety fixes. Both archived
+snapshots compile with the current script compiler; neither was run in
+tournaments. Version 0.1 records a conquest
+flag but never checks it before choosing another attack. Version 0.2 clears
+its one-conquest flag in Placement, which can also be called mid-turn after
+an elimination and card trade, potentially allowing another conquest.
+
+| File | Original supplied SHA-256 | Current SHA-256 |
+|---|---|---|
+| `countervexer\countervexer-v0.1.trp` | `A147324083FAA8DC07CEF0E82309E9B8BE696C5A18356122F4C94EE43EC9E006` | `77B73298045F6C33858C0294451BA60B098ED6DC8C7919564B1CD64E96235F07` |
+| `countervexer\countervexer-v0.2.trp` | `B5BC5FC22481A1610CDFB6AFA33E8F7AE52FB2E942B725555CBBB6F0E9DD6581` | `4FCBE62AC681C139534F5F5CCB85D6E79C2B17784F841D741DB60BC3C92E0B6F` |
 
 ## Hashes (SHA-256, first 12 hex)
 
